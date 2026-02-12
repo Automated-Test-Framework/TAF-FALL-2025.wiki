@@ -1,4 +1,4 @@
-## Hello world
+# Hello world
 
 Sommaire :
  Un lien cliquable par équipe
@@ -6,4 +6,4 @@ Sommaire :
 Explication générale de comment build le projet
 
 
-## Build du projet
+# Build du projet
