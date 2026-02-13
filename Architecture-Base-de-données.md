@@ -1,12 +1,12 @@
 ## Architecture base de données MongoDB non-relationnel (En gros pas SQL, là y'a pas de relation ici ça duplique les data)
 
-On a essayé au maximum de réduire les relations faites par l'équipe précédente, en privilégiant les imbrications. Cependant, cela oblige à faire des [duplications](https://www.mongodb.com/docs/manual/data-modeling/handle-duplicate-data/) de données. Ça peut sembler inhabituel, mais c'est plutôt la bonne pratique en MongoDB. En gros, le but c'est plus de penser les requêtes en mode "comment elles vont être utilisées" plutôt que de focus le design comme on le ferait en SQL.
+On a essayé au maximum de réduire les relations faites par l'équipe précédente, en privilégiant les imbrications. Cependant, cela oblige à faire des [duplications](https://www.mongodb.com/docs/manual/data-modeling/handle-duplicate-data/) de données. Ça peut sembler inhabituel, mais c'est plutôt la bonne pratique en MongoDB. New mindset, le but c'est plus de penser les requêtes en mode "comment elles vont être utilisées" plutôt que de focus le design comme on le ferait en SQL.
 
 Il se pourrait que l'imbrication des test suites dans Project soit vraiment trop large avec le temps, sachant que le max pour un document dans une collection est 16MB. C'est sûrement un besoin qui devra évoluer avec le temps.
 
 <details>
 <summary>Représentation graphique</summary>
-![diagram (1)](https://github.com/user-attachments/assets/34008fd6-2ff5-403e-b331-392fdc700bbd)
+![Alt text](https://assets.digitalocean.com/articles/alligator/boo.svg "a title")
 </details>
 
 ## Validation
