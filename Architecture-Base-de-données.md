@@ -1,4 +1,4 @@
-## Architecture base de données MongoDB non-relationnel (Ici pas de SQL, pas de relation, ça duplique les data)
+## Architecture base de données MongoDB non-relationnelle (Ici pas de SQL, pas de relation, ça duplique les data)
 
 On a essayé au maximum de réduire les relations faites par l'équipe précédente, en privilégiant les imbrications. Cependant, cela oblige à faire des [duplications](https://www.mongodb.com/docs/manual/data-modeling/handle-duplicate-data/) de données. Ça peut sembler inhabituel, mais c'est plutôt la bonne pratique en MongoDB. New mindset, le but c'est plus de penser les requêtes en mode "comment elles vont être utilisées" plutôt que de focus le design comme on le ferait en SQL.
 
