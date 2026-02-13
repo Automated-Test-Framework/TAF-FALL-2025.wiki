@@ -299,7 +299,7 @@ Les sections suivantes reproduisent / rassemblent les documents fournis dans le 
 
 ### Annexe A — DEPLOYMENT-GUIDE.md
 
-# Guide de Déploiement Jenkins - Configuration Complète
+# Guide de Déploiement Jenkins
 
 ## ✅ Commande Docker Run Actuelle
 
