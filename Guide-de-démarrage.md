@@ -14,6 +14,6 @@ Afin de vérifier le déploiement correct, attendez 2-3 minutes après la fin du
 
 Vous pouvez aussi vérifier les frontends à travers un navigateur internet:
 
-http://localhost:4200 ← Team 1 UI
-http://localhost:4300 ← Team 2 UI
-http://localhost:4400 ← Team 3 UI
+- http://localhost:4200 ← Team 1 UI 
+- http://localhost:4300 ← Team 2 UI
+- http://localhost:4400 ← Team 3 UI
