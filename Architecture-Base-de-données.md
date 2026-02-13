@@ -107,7 +107,7 @@ Pour améliorer les performances de la base de données, nous avons imaginé les
 ```javascript
 db.Users.createIndex(
   { "email": 1 }, 
-  { unique: true, name: "idx_users_email_unique" }
+  { name: "idx_users_email_unique" }
 );
 
 db.Users.createIndex(
@@ -117,7 +117,7 @@ db.Users.createIndex(
 
 db.Users.createIndex(
   { "roles.projectId": 1 }, 
-  { name: "idx_users_roles_projectId", sparse: true }
+  { name: "idx_users_roles_projectId" }
 );
 
 db.Users.createIndex(
