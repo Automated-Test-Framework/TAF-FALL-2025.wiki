@@ -1,5 +1,3 @@
-# Guide de Déploiement Jenkins - Configuration Complète
-
 ## ✅ Commande Docker Run Actuelle
 
 Votre commande actuelle:
