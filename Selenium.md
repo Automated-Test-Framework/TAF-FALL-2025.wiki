@@ -27,7 +27,6 @@ Le service s'intègre dans l'écosystème TAF (Test Automation Framework) et com
 
 ---
 
----FILE: Architecture.md---
 # Architecture
 
 ## Structure du projet
@@ -99,7 +98,6 @@ Contrôleur REST exposant l'endpoint `/microservice/selenium/test`.
 
 ---
 
----FILE: Installation.md---
 # Installation
 
 ## Prérequis
@@ -133,7 +131,6 @@ Réponse attendue : `Bienvenue au TAF.`
 
 ---
 
----FILE: Configuration.md---
 # Configuration
 
 ## Fichier application.yml
@@ -198,7 +195,6 @@ Depuis Selenium 4.x, le **Selenium Manager** télécharge et gère automatiqueme
 
 ---
 
----FILE: API REST.md---
 # API REST
 
 ## Endpoints
@@ -290,7 +286,6 @@ Le service retourne toujours un statut HTTP 200, mais le champ `success` dans la
 
 ---
 
----FILE: Actions Selenium.md---
 # Actions Selenium supportées
 
 Le service supporte **17 types d'actions** identifiées par `action_type_id`.
@@ -441,7 +436,6 @@ En cas d'échec d'une action :
 
 ---
 
----FILE: Structure du code.md---
 # Structure du code
 
 ## Package principal
@@ -554,7 +548,6 @@ public class SeleniumResponse implements Serializable {
 
 ---
 
----FILE: Docker et déploiement.md---
 # Docker et déploiement
 
 ## Dockerfile
@@ -649,7 +642,6 @@ curl http://localhost:8090/microservice/selenium/all
 
 ---
 
----FILE: Améliorations possibles.md---
 # Améliorations possibles
 
 ## Stratégies de localisation
