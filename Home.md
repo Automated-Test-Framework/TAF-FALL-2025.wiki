@@ -8,7 +8,8 @@ L'application côté serveur est une application Java utilisant Springboot. L'in
 
 # Sommaire
 [[FrontEnd]]
-[[Test API]]
+
+[[Tests API]]
 Un lien cliquable par équipe qui renvoie vers la page concernée
 
 Explication générale de comment build le projet
