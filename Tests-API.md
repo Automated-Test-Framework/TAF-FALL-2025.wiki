@@ -1,87 +1,246 @@
-# Tests API
-
 ## Vue d'ensemble
 
-Le module **Tests API** permet aux utilisateurs d'exécuter des tests d'API via **Rest-Assured** à travers l'interface web TAF. L'utilisateur configure un test (méthode HTTP, URL cible, code de statut attendu, en-têtes, corps) dans le frontend Angular, et le backend achemine la requête vers le microservice TestAPI qui exécute le test et retourne les résultats.
+Le module **Tests API** permet aux utilisateurs de tester n'importe quelle API REST directement depuis l'interface web TAF, **sans écrire de code**. L'utilisateur configure ses cas de test via un formulaire (méthode HTTP, URL, statut attendu, corps JSON, en-têtes), les exécute en un clic, et visualise les résultats (pass/fail) dans un tableau.
+
+Les tests sont exécutés par le microservice **TestAPI** qui utilise la bibliothèque **Rest-Assured 5.5.0** pour effectuer les appels HTTP et les assertions de validation.
 
 Ce module est développé par l'**Équipe 3** dans le cadre du **Projet #3 — Améliorer les tests d'API avec Rest-Assured**.
 
 ## Architecture
 
-Le module se compose de plusieurs microservices déployés via Docker :
+### Microservices
 
-| Service | Description | Port (Docker) |
-|---------|-------------|---------------|
-| **backend** | API principale, authentification JWT/OAuth2, routage des requêtes | 8084 (→ 8080 interne) |
-| **testapi** | Exécution des tests d'API via Rest-Assured | 8086 (→ 8082 interne) |
-| **selenium** | Exécution des tests d'interface via Selenium WebDriver | 4445 |
-| **frontend** | Interface Angular | 4300 |
-| **mongodb** | Base de données centrale | 27017 |
+| Service | Rôle | Port hôte → interne |
+|---------|------|---------------------|
+| **frontend** | Interface Angular — construction et visualisation des tests | 4300 → 4200 |
+| **backend** | API Spring Boot — authentification, routage vers les microservices | 8084 → 8080 |
+| **testapi** | Exécution des tests d'API via **Rest-Assured** | 8086 → 8082 |
+| **mongodb** | Base de données (utilisateurs, rôles, projets) | 27017 |
 
 Tous les services s'enregistrent auprès d'**Eureka** (registry, port 8761) pour la découverte de services.
 
-### Flux d'une requête de test API
+### Flux d'un test d'API
 
 ```
-Frontend (Angular)  →  Backend (port 8084)  →  TestAPI (port 8086)  →  API cible externe
-                                                     ↓
-                                              Rest-Assured exécute
-                                              le test et retourne
-                                              le résultat (pass/fail)
+Frontend Angular        Backend (8084)              TestAPI (8086)            API cible
+┌──────────────┐      ┌────────────────────┐      ┌──────────────────┐      ┌──────────┐
+│ Tableau de   │─POST→│ TestApiController   │─POST→│ RequestController│─HTTP→│ ex:      │
+│ tests        │      │ /api/testapi/       │      │ (Rest-Assured)   │      │ jsonplace│
+│              │←JSON─│ checkApi            │←JSON─│                  │←─────│ holder   │
+└──────────────┘      └────────────────────┘      └──────────────────┘      └──────────┘
+```
+
+**Rôle de chaque couche :**
+
+1. **Frontend Angular** — L'utilisateur construit ses tests dans un tableau, lance l'exécution, et voit les résultats
+2. **Backend** — Agit comme un **proxy transparent** : reçoit la requête JSON du frontend et la transmet telle quelle au microservice TestAPI via `HttpClient`
+3. **TestAPI** — Le moteur d'exécution : utilise **Rest-Assured** pour appeler l'API cible, puis exécute les assertions (status code, corps JSON, en-têtes) et retourne le verdict
+4. **API cible** — N'importe quelle API REST externe que l'utilisateur souhaite tester
+
+## Utilisation — Interface Angular
+
+### Page principale : Tableau de tests
+
+Après connexion, la page **Tests API** affiche un tableau avec les colonnes suivantes :
+
+| Colonne | Contenu |
+|---------|---------|
+| **#** | Numéro du test (auto-incrémenté) |
+| **Méthode** | Méthode HTTP (GET, POST, PUT, DELETE) |
+| **URL** | URL de l'API cible |
+| **Temps de réponse** | Temps de réponse attendu (affiché mais non validé actuellement) |
+| **Statut attendu** | Code HTTP attendu |
+| **Résultat** | Verdict : **vert** (pass) ou **rouge** (fail) avec tooltip d'erreurs |
+| **Action** | Bouton de suppression |
+
+**Barre d'actions :**
+- **« Lancer les tests »** — exécute tous les tests du tableau en parallèle
+- **Bouton +** — ouvre le formulaire d'ajout de test
+- **Icône téléchargement** — exporte les définitions de tests en CSV
+- **Import fichier** — charge des tests depuis un fichier CSV
+
+<img width="50%" height="50%" src="https://github.com/user-attachments/assets/175958c1-196a-4dd0-9151-38e9599c99ca" />
+
+### Formulaire d'ajout de test
+
+En cliquant sur **+**, un dialogue s'ouvre avec les champs suivants :
+
+| Champ | Type | Description |
+|-------|------|-------------|
+| **Méthode** | Dropdown | `GET`, `POST`, `PUT`, `DELETE` |
+| **URL de l'API** | Texte | URL complète avec validation regex |
+| **Headers** | Clé/valeur dynamique | En-têtes HTTP à envoyer (bouton + pour ajouter) |
+| **Statut attendu** | Nombre | Code HTTP attendu (ex: `200`, `404`) |
+| **Temps de réponse** | Nombre | Temps max en millisecondes |
+| **Sortie attendue** | Textarea | Corps JSON attendu dans la réponse |
+| **En-têtes attendus** | Clé/valeur dynamique | En-têtes attendus dans la réponse |
+
+<img width="30%" height="30%" src="https://github.com/user-attachments/assets/fc2c3d94-43f9-41b5-8b1b-7d9f6c5fa7a6" />
+<img width="50%" height="50%" src="https://github.com/user-attachments/assets/6b179c3d-494c-4f4b-ae12-644716427e2f" />
+
+
+### Lecture des résultats
+
+Après l'exécution :
+- **Vert** = toutes les assertions ont passé (`answer: true`)
+- **Rouge** = au moins une assertion a échoué ; survolez pour voir le tooltip avec les messages d'erreur détaillés (préfixés par ❌)
+
+<img width="30%" height="30%" src="https://github.com/user-attachments/assets/6a34ddda-0417-4021-b392-011faa62552a" />
+
+### Import/Export CSV
+
+Les définitions de tests peuvent être exportées et importées au format CSV pour faciliter le partage entre membres de l'équipe ou la réutilisation entre sessions.
+
+> **Note :** Les résultats d'exécution sont conservés **en mémoire côté frontend uniquement**. Un rafraîchissement de la page réinitialise les résultats (les définitions de tests restent).
+
+## Format des requêtes et réponses
+
+### Requête — `POST /api/testapi/checkApi`
+
+```json
+{
+  "method": "GET",
+  "apiUrl": "https://jsonplaceholder.typicode.com/posts/1",
+  "statusCode": 200,
+  "input": "",
+  "expectedOutput": "{\"userId\": 1, \"id\": 1}",
+  "headers": {
+    "Accept": "application/json"
+  }
+}
+```
+
+| Champ | Type | Requis | Description |
+|-------|------|--------|-------------|
+| `method` | `String` | **Oui** | Méthode HTTP : `GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `HEAD`, `OPTIONS` |
+| `apiUrl` | `String` | **Oui** | URL complète de l'API cible à tester |
+| `statusCode` | `int` | Non | Code HTTP attendu (ex: `200`, `201`, `404`) |
+| `input` | `String` | Non | Corps de la requête à envoyer (pour POST/PUT) |
+| `expectedOutput` | `String` | Non | Corps JSON attendu dans la réponse |
+| `headers` | `Map<String, String>` | Non | En-têtes HTTP à inclure dans la requête |
+
+> **Note technique :** Le microservice TestAPI accepte aussi `expectedHeaders` (en-têtes de réponse attendus) et `responseTime` (temps max en ms), mais le backend proxy ne transmet pas ces champs actuellement.
+
+### Réponse
+
+```json
+{
+  "answer": true,
+  "statusCode": 200,
+  "output": "{\n  \"userId\": 1,\n  \"id\": 1,\n  \"title\": \"...\"\n}",
+  "fieldAnswer": {
+    "userId": true,
+    "id": true
+  },
+  "messages": []
+}
+```
+
+| Champ | Type | Description |
+|-------|------|-------------|
+| `answer` | `boolean` | Résultat global : `true` = toutes les assertions passent |
+| `statusCode` | `int` | Code HTTP réellement reçu de l'API cible |
+| `output` | `String` | Corps de la réponse reçue (JSON formaté) |
+| `fieldAnswer` | `JsonNode` | Comparaison champ par champ : `{"field1": true, "field2": false}` |
+| `messages` | `List<String>` | Messages d'erreur détaillés (préfixe `❌`) |
+
+**En cas d'erreur de connexion** (API cible injoignable) :
+
+```json
+{
+  "answer": false,
+  "statusCode": -1,
+  "output": null,
+  "fieldAnswer": null,
+  "messages": ["❌ Impossible de joindre l'API cible à https://..."]
+}
+```
+
+## Assertions de validation
+
+Le microservice TestAPI exécute **3 assertions actives** sur chaque test :
+
+### 1. Code de statut HTTP
+
+Compare le code attendu avec le code reçu.
+
+| Attendu | Reçu | Résultat |
+|---------|------|----------|
+| `200` | `200` | ✅ Pass |
+| `200` | `404` | ❌ Fail — `"Code de statut attendu: 200, reçu: 404"` |
+
+### 2. Corps de la réponse (JSON)
+
+Utilise le `JsonComparator` pour une **comparaison récursive champ par champ** entre le JSON attendu et le JSON reçu.
+
+- Supporte les objets imbriqués et les tableaux
+- Retourne un `fieldAnswer` avec `true`/`false` pour chaque champ
+- Seuls les champs spécifiés dans `expectedOutput` sont vérifiés (les champs supplémentaires dans la réponse sont ignorés)
+
+**Exemple :**
+
+```
+expectedOutput: {"userId": 1, "id": 5}
+Réponse réelle: {"userId": 1, "id": 1, "title": "..."}
+
+fieldAnswer: {"userId": true, "id": false}   → answer: false
+```
+
+### 3. En-têtes de réponse
+
+Vérifie que chaque paire clé/valeur de `expectedHeaders` existe dans les en-têtes de la réponse.
+
+### 4. Temps de réponse (désactivé)
+
+La validation du temps de réponse (`actual < expected`) est implémentée dans le code source mais **actuellement commentée**. Le champ est affiché dans l'interface mais n'affecte pas le verdict pass/fail.
+
+## Exemple complet via Swagger UI / curl
+
+### Via Swagger UI
+
+1. Ouvrir [http://localhost:8084/swagger-ui.html](http://localhost:8084/swagger-ui.html)
+2. Exécuter `POST /api/auth/signin` avec les identifiants → copier le `accessToken`
+3. Cliquer sur **Authorize** (🔒) → entrer `Bearer <token>` → valider
+4. Ouvrir `POST /api/testapi/checkApi` → les exemples sont pré-remplis → cliquer **Execute**
+
+<img width="30%" height="30%" src="https://github.com/user-attachments/assets/babea689-6356-48a7-affc-5524132ef6d0" />
+<img width="30%" height="30%" src="https://github.com/user-attachments/assets/d4ad5c0a-f395-485c-b754-335d9544bc1a" />
+<img width="30%" height="30%" src="https://github.com/user-attachments/assets/eb5ec834-371f-4ea0-a127-1a01a16367f8" />
+
+
+
+### Via curl
+
+```bash
+# 1. Se connecter
+TOKEN=$(curl -s -X POST http://localhost:8084/api/auth/signin \
+  -H "Content-Type: application/json" \
+  -d '{"username":"user1","password":"password123"}' | jq -r '.accessToken')
+
+# 2. Lancer un test d'API
+curl -X POST http://localhost:8084/api/testapi/checkApi \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{
+    "method": "GET",
+    "apiUrl": "https://jsonplaceholder.typicode.com/posts/1",
+    "statusCode": 200,
+    "expectedOutput": "{\"userId\": 1, \"id\": 1}"
+  }'
 ```
 
 ## Authentification
 
-Le backend supporte deux méthodes d'authentification :
+Tous les endpoints de test nécessitent un token JWT. Deux méthodes de connexion sont disponibles :
 
-### JWT (JSON Web Token)
+| Méthode | Description |
+|---------|-------------|
+| **JWT** | Inscription (`POST /api/auth/signup`) + Connexion (`POST /api/auth/signin`) → `accessToken` dans l'en-tête `Authorization: Bearer <token>` |
+| **Google OAuth2** | Cliquer sur « Se connecter avec Google » sur la page de login → le backend crée le compte automatiquement et retourne un JWT |
 
-Authentification classique par nom d'utilisateur et mot de passe :
+> Google OAuth2 nécessite les variables `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` configurées au démarrage Docker. Sans elles, seul le login JWT fonctionne.
 
-1. **Inscription** : `POST /api/auth/signup` avec `fullName`, `username`, `email`, `password`, `role`
-2. **Connexion** : `POST /api/auth/signin` avec `username`, `password` → retourne un `accessToken`
-3. **Accès protégé** : Ajouter le token dans l'en-tête `Authorization: Bearer <token>`
-
-Le token est signé avec l'algorithme **HS512** et expire après **24 heures**.
-
-### Google OAuth2
-
-Connexion via un compte Google en un clic :
-
-1. L'utilisateur clique sur **« Se connecter avec Google »** sur la page de connexion
-2. Google authentifie l'utilisateur et renvoie ses informations (nom, email)
-3. Le backend crée automatiquement un compte (ou lie un compte existant) dans MongoDB
-4. Un token JWT est généré et transmis au frontend
-5. L'utilisateur est connecté automatiquement
-
-> **Configuration requise** : Les variables d'environnement `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` doivent être définies avant de démarrer le conteneur Docker backend.
-
-<img width="50%" height="50%" src="https://github.com/user-attachments/assets/67aaf92b-e78b-4228-b60c-0ce290ff5319" />
-
-## Documentation API (Swagger UI)
-
-Swagger UI est accessible à l'adresse : **http://localhost:8084/swagger-ui.html**
-
-### Utilisation
-
-1. Inscrivez-vous via `POST /api/auth/signup` (valeurs par défaut pré-remplies)
-2. Connectez-vous via `POST /api/auth/signin` — copiez le `accessToken` de la réponse
-3. Cliquez sur le bouton **Authorize** (🔒) en haut à droite
-4. Entrez `Bearer <votre-token>` et validez
-5. Tous les endpoints protégés sont maintenant accessibles
-
-<img width="60%" height="60%" src="https://github.com/user-attachments/assets/25ad9a13-561a-4f3e-b7c7-f89bdf697ee3" />
-
-### Endpoints principaux
-
-| Endpoint | Méthode | Description | Accès |
-|----------|---------|-------------|-------|
-| `/api/auth/signup` | POST | Inscription d'un nouvel utilisateur | Public |
-| `/api/auth/signin` | POST | Connexion et obtention du token JWT | Public |
-| `/api/oauth2/login-url` | GET | URL de connexion Google OAuth2 | Public |
-| `/api/testapi/checkApi` | POST | Lancer un test d'API Rest-Assured | JWT requis |
-| `/api/testselenium/**` | POST | Lancer un test Selenium | JWT requis |
-| `/api/gatling/**` | POST | Lancer un test Gatling | JWT requis |
+<img width="50%" height="50%" src="https://github.com/user-attachments/assets/a578a9ac-32aa-4c31-9b3b-87c72aeacbf3" />
 
 ## Démarrage rapide
 
@@ -91,22 +250,12 @@ Swagger UI est accessible à l'adresse : **http://localhost:8084/swagger-ui.html
 
 ### Lancement
 
-Depuis la racine du dépôt :
-
 ```powershell
-# Démarrage de Team 2 (Tests API)
+# Démarrage Team 2 (Tests API)
 .\start-taf-local.ps1 -Mode team2 -Build
 
 # Ou manuellement
 docker compose -f docker-compose-local-test.yml up -d --build
-```
-
-### Avec Google OAuth2
-
-```powershell
-$env:GOOGLE_CLIENT_ID = "votre-client-id.apps.googleusercontent.com"
-$env:GOOGLE_CLIENT_SECRET = "votre-client-secret"
-docker compose -f docker-compose-local-test.yml up -d --build backend-team2
 ```
 
 ### Vérification
@@ -118,50 +267,50 @@ docker compose -f docker-compose-local-test.yml up -d --build backend-team2
 | Eureka | http://localhost:8761 | TEAM2 enregistré |
 | Health check | http://localhost:8084/actuator/health | `{"status":"UP"}` |
 
-## Améliorations apportées
+## Améliorations apportées par l'Équipe 3
 
 ### Phase 1 — Diagnostic & Correction
 
-- Ajout du microservice `testapi-team2` à la configuration Docker (il était absent)
-- Correction des NPE et exceptions non gérées dans `RequestController` (testapi)
-- Résolution du crash MongoDB au démarrage (erreur de clé dupliquée E11000)
-- Unification de la version Java à 17 pour tous les modules (était 8/11/17 mélangé)
+- Ajout du microservice `testapi-team2` à la configuration Docker (il était absent, toute la chaîne de test était non-fonctionnelle)
+- Correction des NPE et exceptions non gérées dans `RequestController` (testapi) — crash quand API cible injoignable
+- Résolution du crash MongoDB au démarrage (erreur de clé dupliquée E11000 sur `roles`)
+- Unification de la version Java à 17 pour tous les modules (était un mélange de 8/11/17)
 - Mise à jour de Spring Boot `3.3.5` → `3.5.10` et suppression de ~23 CVE critiques/élevées
 - Correction des IPs codées en dur, fautes de frappe et crédentiels exposés dans les `.env`
 - Ajout de valeurs par défaut réalistes dans Swagger (`@Schema(example)`)
 
-### Phase 2 — Authentification JWT & OAuth2
+### Phase 2 — Authentification & Qualité du code
 
 **JWT via Swagger UI :**
 - Activation du `AuthController` (fichier renommé de `.java_` → `.java`)
-- Configuration de Spring Security avec des règles d'accès granulaires (était `"/**".permitAll()`)
-- Ajout du schéma de sécurité OpenAPI (`@SecurityScheme`) pour le bouton Authorize dans Swagger
-- Résolution de l'incompatibilité jjwt 0.9.1 avec Java 17 (ajout de `jaxb-api`)
+- Configuration de Spring Security avec des règles d'accès granulaires
+- Ajout du schéma de sécurité OpenAPI pour le bouton Authorize dans Swagger
+- Résolution de l'incompatibilité jjwt 0.9.1 avec Java 17
 
 **Google OAuth2 :**
-- Intégration complète de `spring-boot-starter-oauth2-client` avec le fournisseur Google
+- Intégration de `spring-boot-starter-oauth2-client` avec le fournisseur Google
 - Création du `OAuth2LoginSuccessHandler` : résolution d'utilisateur (googleId → email → création)
 - Composant Angular `OAuth2CallbackComponent` pour traiter le retour de Google
 - Bouton « Se connecter avec Google » sur la page de connexion
 
 **Qualité du code :**
 - Suppression de 20+ imports inutilisés et méthodes mortes dans 6 modules
-- Correction d'un bug de logique inversée dans `UserService.update()`
+- Correction d'un bug de logique inversée dans `UserService.update()` (`isEmpty()` → `!isEmpty()`)
 - Ajout d'annotations `@NonNull` pour supprimer les avertissements du compilateur
-- Réécriture complète du README avec documentation à jour
+- Réécriture du README avec documentation complète des tests d'API
 
 ## Technologies
 
-| Composant | Version |
-|-----------|---------|
-| Java | 17 |
-| Spring Boot | 3.5.10 |
-| Angular | 14 |
-| Rest-Assured | 5.5.0 |
-| Selenium Java | 4.27.0 |
-| MongoDB | latest |
-| jjwt | 0.9.1 |
-| springdoc-openapi | 2.6.0 |
+| Composant | Version | Rôle |
+|-----------|---------|------|
+| Java | 17 | Langage backend |
+| Spring Boot | 3.5.10 | Framework backend |
+| **Rest-Assured** | **5.5.0** | **Exécution des tests d'API** |
+| Angular | 14 | Framework frontend |
+| MongoDB | latest | Stockage utilisateurs/rôles |
+| Maven | 3.9+ | Build backend |
+| jjwt | 0.9.1 | Tokens JWT |
+| springdoc-openapi | 2.6.0 | Swagger UI |
 
 ## Liens utiles
 
