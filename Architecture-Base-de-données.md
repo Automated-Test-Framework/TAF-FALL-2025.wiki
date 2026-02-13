@@ -6,7 +6,7 @@ Il se pourrait que l'imbrication des test suites dans Project soit vraiment trop
 
 <details>
 <summary>Représentation graphique</summary>
-![Alt text](https://assets.digitalocean.com/articles/alligator/boo.svg "a title")
+<img src="https://i.postimg.cc/PfRvS5mB/diagram-(1).jpg"/>
 </details>
 
 ## Validation
