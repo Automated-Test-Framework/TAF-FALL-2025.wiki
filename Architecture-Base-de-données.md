@@ -2,7 +2,7 @@
 
 On a essayé au maximum de réduire les relations faites par l'équipe précédente, en privilégiant les imbrications. Cependant, cela oblige à faire des [duplications](https://www.mongodb.com/docs/manual/data-modeling/handle-duplicate-data/) de données. Ça peut sembler inhabituel, mais c'est plutôt la bonne pratique en MongoDB. New mindset, le but c'est plus de penser les requêtes en mode "comment elles vont être utilisées" plutôt que de focus le design comme on le ferait en SQL.
 
-Il se pourrait que l'imbrication des test suites dans Project soit vraiment trop large avec le temps, sachant que le max pour un document dans une collection est 16MB. C'est sûrement un besoin qui devra évoluer avec le temps.
+Il se pourrait que l'imbrication des test suites dans Project soit vraiment trop large avec le temps, sachant que le max pour un document dans une collection est 16MB. C'est sûrement un besoin qui devra évoluer avec le temps IMO.
 
 <details>
 <summary>Représentation graphique</summary>
