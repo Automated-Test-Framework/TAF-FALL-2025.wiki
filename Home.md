@@ -7,14 +7,10 @@ Il permet l'utilisation de plusieurs outils de tests (Selenium, Gatling, ...) à
 L'application côté serveur est une application Java utilisant Springboot. L'interface est une application web utilisant le framework Angular.
 
 # Sommaire
-[[Architecture]]:
-Cette section permet de comprendre l'architecture globale du projet
-
-[[Architecture Base de données]]
-
-[[FrontEnd]]
-
-[[Tests API]]
+- [[Architecture]]: Cette section permet de comprendre l'architecture globale du projet
+- [[Architecture Base de données]]
+- [[FrontEnd]]
+- [[Tests API]]
 
 
 Un lien cliquable par équipe qui renvoie vers la page concernée
