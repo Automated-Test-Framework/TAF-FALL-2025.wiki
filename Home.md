@@ -8,8 +8,12 @@ L'application côté serveur est une application Java utilisant Springboot. L'in
 
 # Sommaire
 [[Architecture]]
-[[Architecture Base de donnée]]
+Cette section permet de comprendre l'architecture globale du projet
+
+[[Architecture Base de données]]
+
 [[FrontEnd]]
+
 [[Tests API]]
 
 
