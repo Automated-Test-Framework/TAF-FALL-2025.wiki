@@ -1,4 +1,4 @@
-# README-Full — Infrastructure & du pipeline (TAF / MGL805 Équipe 7)
+# Infrastructure & du pipeline (TAF / MGL805 Équipe 7)
 
 Dernière mise à jour: 2026-02-12 (UTC)  
 Contexte: Déploiement d’une solution TAF (microservices) sur AWS, avec Jenkins pour CI/CD, et intégration d’analyse statique CodeQL.
