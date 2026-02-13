@@ -59,7 +59,7 @@ Après connexion, la page **Tests API** affiche un tableau avec les colonnes sui
 - **Icône téléchargement** — exporte les définitions de tests en CSV
 - **Import fichier** — charge des tests depuis un fichier CSV
 
-<img width="50%" height="50%" src="https://github.com/user-attachments/assets/175958c1-196a-4dd0-9151-38e9599c99ca" />
+<img width="50%" height="50%" src="https://github.com/user-attachments/assets/a4afa3dd-e7a5-43de-af19-5285e5e9a3a6" />
 
 ### Formulaire d'ajout de test
 
@@ -292,6 +292,16 @@ docker compose -f docker-compose-local-test.yml up -d --build
 - Création du `OAuth2LoginSuccessHandler` : résolution d'utilisateur (googleId → email → création)
 - Composant Angular `OAuth2CallbackComponent` pour traiter le retour de Google
 - Bouton « Se connecter avec Google » sur la page de connexion
+
+**Correction de l'authentification frontend :**
+- Correction de l'intercepteur Angular : en-tête `x-access-token` → `Authorization` (convention Spring Boot)
+- Correction du nom de champ JWT : `data.accessToken` → `data.token || data.accessToken` (compatibilité avec le microservice `auth` qui utilise Lombok `@Getter` sur `private String token`)
+
+**Correction du microservice TestAPI :**
+- Migration `javax.validation` → `jakarta.validation` (requis par Spring Boot 3.x)
+- Correction du bug `NullNode` dans `checkOutput()` : Jackson désérialise JSON `null` en `NullNode`, pas en Java `null` — les tests retournaient toujours `false`
+- Ajout d'une garde `responseTime <= 0` dans `checkResponseTime()` pour éviter les échecs quand le temps de réponse n'est pas spécifié
+- Optimisation du Dockerfile : ajout de `-DskipTests -B` au build Maven
 
 **Qualité du code :**
 - Suppression de 20+ imports inutilisés et méthodes mortes dans 6 modules
