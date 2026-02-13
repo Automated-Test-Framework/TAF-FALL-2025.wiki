@@ -10,7 +10,8 @@ L'application côté serveur est une application Java utilisant Springboot. L'in
 - [[Architecture]]
 - [[Architecture Base de données]]
 - [[FrontEnd]]
-- [[Guide de démarrage]]:
+- [[Gitflow]]
+- [[Guide de démarrage]]
 - [[Pipeline CI-CD]]
 - [[Selenium]]
 - [[Tableau de Bord]]
