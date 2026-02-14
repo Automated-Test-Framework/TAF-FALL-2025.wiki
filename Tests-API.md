@@ -322,8 +322,51 @@ docker compose -f docker-compose-local-test.yml up -d --build
 | jjwt | 0.9.1 | Tokens JWT |
 | springdoc-openapi | 2.6.0 | Swagger UI |
 
+## Tests unitaires (régression)
+
+Le module backend dispose d'une suite de **61 tests unitaires** (JUnit 5 + Mockito) couvrant la sécurité, les contrôleurs et les entités.
+
+| Métrique | Valeur |
+|---|---|
+| Tests totaux | 61 (60 réussis, 1 ignoré) |
+| Couverture instructions | 61% |
+| Couverture branches | 33% |
+| Modules sécurité (jwt, oauth2, services) | **97–100% instructions, 100% branches** |
+
+### Exécution
+
+```powershell
+# Script en un clic (depuis la racine du projet)
+.\testapi-Service\run-tests-testapi.ps1
+
+# Ou manuellement
+cd testapi-Service
+mvn test -pl backend -am
+```
+
+> **Prérequis** : JDK 17. Le rapport de couverture JaCoCo est généré dans `backend/target/site/jacoco/index.html`.
+
+### Périmètre couvert
+
+| Couche | Classes testées | Tests |
+|---|---|---|
+| JWT | `JwtUtils`, `AuthTokenFilter`, `AuthEntryPointJwt` | 15 |
+| OAuth2 | `OAuth2LoginSuccessHandler` | 6 |
+| Services | `UserDetailsImpl`, `UserDetailsServiceImpl` | 10 |
+| Config | `WebSecurityConfig` | 4 |
+| Contrôleurs | `AuthController`, `OAuth2Controller`, `TestController`, `TestApiController` | 14 |
+| Entités / DTOs | `User`, `Role`, `JwtResponse`, `MessageResponse` | 11 |
+
+Les contrôleurs d'autres équipes (`TestSeleniumController`, `GatlingApiController`) ne sont pas testés car ils nécessitent des services externes.
+
+### Documentation détaillée
+
+Le rapport complet (matrice de tests, couverture par package, justifications) est disponible dans le dépôt :  
+[TEST-REPORT.md](https://github.com/Automated-Test-Framework/TAF-FALL-2025/blob/feature/UnitTest/testapi-Service/TEST-REPORT.md)
+
 ## Liens utiles
 
 - [README du module](https://github.com/Automated-Test-Framework/TAF-FALL-2025/blob/dev/testapi-Service/README.md)
 - [CONVENTIONS.md](https://github.com/Automated-Test-Framework/TAF-FALL-2025/blob/dev/testapi-Service/documentation/CONVENTIONS.md)
 - [CONTRIBUTING.md](https://github.com/Automated-Test-Framework/TAF-FALL-2025/blob/dev/testapi-Service/CONTRIBUTING.md)
+- [TEST-REPORT.md](https://github.com/Automated-Test-Framework/TAF-FALL-2025/blob/feature/UnitTest/testapi-Service/TEST-REPORT.md)
