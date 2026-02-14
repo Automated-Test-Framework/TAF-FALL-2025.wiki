@@ -1,8 +1,5 @@
 # CONTEXTE DU PROJET
 
-Projet : **TAF (Test Automation Framework)**  
-Cours : **MGL805 – DevOps et Architecture Logicielle**
-
 Objectif :  
 Déployer une infrastructure complète sur AWS intégrant :
 
