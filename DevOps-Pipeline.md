@@ -1,4 +1,4 @@
-# SLIDE 1 — CONTEXTE DU PROJET
+# CONTEXTE DU PROJET
 
 Projet : **TAF (Test Automation Framework)**  
 Cours : **MGL805 – DevOps et Architecture Logicielle**
@@ -22,7 +22,7 @@ Déployer une infrastructure complète sur AWS intégrant :
 
 ---
 
-# SLIDE 2 — ARCHITECTURE GLOBALE
+# ARCHITECTURE GLOBALE
 
 ## Schéma simplifié
 
@@ -52,7 +52,7 @@ Déployer une infrastructure complète sur AWS intégrant :
         |  CodeQL                 |
         +-------------------------+
 
-# SLIDE 3 — INFRASTRUCTURE AWS
+# INFRASTRUCTURE AWS
 
 ## Services utilisés
 
@@ -78,7 +78,7 @@ Déployer une infrastructure complète sur AWS intégrant :
 
 ---
 
-# SLIDE 4 — ARCHITECTURE DOCKER
+# ARCHITECTURE DOCKER
 
 ## Orchestration
 
@@ -104,7 +104,7 @@ Approche simple et sécuritaire.
 
 ---
 
-# SLIDE 5 — PIPELINE CI (JENKINS)
+# PIPELINE CI (JENKINS)
 
 ## Étapes principales
 
@@ -142,7 +142,7 @@ GitHub Push
 
 ---
 
-# SLIDE 6 — DEVSECOPS (CODEQL)
+# DEVSECOPS (CODEQL)
 
 ## Intégration sécurité
 
@@ -158,7 +158,7 @@ Cela permet d’éviter de déployer du code vulnérable.
 
 ---
 
-# SLIDE 7 — INCIDENTS RÉELS RENCONTRÉS
+# INCIDENTS RÉELS RENCONTRÉS
 
 ## 1. Volume EBS saturé
 
@@ -193,7 +193,7 @@ Configuration correcte des Security Groups
 
 ---
 
-# SLIDE 8 — STRATÉGIE DE CONTRÔLE DES COÛTS
+# STRATÉGIE DE CONTRÔLE DES COÛTS
 
 - AWS Budget Alert
 
@@ -205,7 +205,7 @@ Configuration correcte des Security Groups
 
 ---
 
-# SLIDE 9 — AMÉLIORATIONS FUTURES (RÉALISTES)
+# AMÉLIORATIONS FUTURES (RÉALISTES)
 
 Au lieu d’architecture complexe (blue/green immédiat), approche progressive :
 
@@ -251,7 +251,7 @@ deploy.sh
 
 ---
 
-# SLIDE 10 — RÉSULTAT FINAL
+# RÉSULTAT FINAL
 
 Le système est :
 
