@@ -17,7 +17,6 @@ Déployer une infrastructure complète sur AWS intégrant :
 
 - Contrôle des coûts AWS
 
----
 
 # ARCHITECTURE GLOBALE
 
@@ -69,11 +68,9 @@ Déployer une infrastructure complète sur AWS intégrant :
 
 - Architecture plus claire pour démonstration
 
----
 
 ## Illustration EC2
 
----
 
 # ARCHITECTURE DOCKER
 
@@ -91,7 +88,6 @@ docker-compose-local-test.yml
 
 - Healthchecks intégrés
 
----
 
 ## Flux Docker
 
@@ -99,7 +95,6 @@ docker-compose-local-test.yml
 
 Approche simple et sécuritaire.
 
----
 
 # PIPELINE CI (JENKINS)
 
@@ -119,7 +114,6 @@ Approche simple et sécuritaire.
 
 7. Déploiement via SSH
 
----
 
 ## Schéma CI/CD
 
@@ -137,7 +131,6 @@ GitHub Push
 
 ## Illustration Pipeline
 
----
 
 # DEVSECOPS (CODEQL)
 
@@ -153,7 +146,6 @@ GitHub Push
 
 Cela permet d’éviter de déployer du code vulnérable.
 
----
 
 # INCIDENTS RÉELS RENCONTRÉS
 
@@ -169,7 +161,6 @@ Solution :
 
 - resize2fs
 
----
 
 ## 2. Healthcheck 401
 
@@ -181,14 +172,12 @@ Utilisation de :
 
 `/swagger-ui/index.html`
 
----
 
 ## 3. Ports bloqués
 
 Solution :  
 Configuration correcte des Security Groups
 
----
 
 # STRATÉGIE DE CONTRÔLE DES COÛTS
 
@@ -200,7 +189,6 @@ Configuration correcte des Security Groups
 
 - Surveillance facturation
 
----
 
 # AMÉLIORATIONS FUTURES (RÉALISTES)
 
@@ -216,7 +204,6 @@ Privilégier :
 
 `git pull docker compose up -d --build`
 
----
 
 ## 2️⃣ Standardiser le déploiement
 
@@ -226,7 +213,6 @@ deploy.sh
 
 `git pull docker compose down docker compose up -d --build`
 
----
 
 ## 3️⃣ Sécurisation progressive
 
@@ -236,7 +222,6 @@ deploy.sh
 
 - Ne pas exposer tous les ports publiquement
 
----
 
 ## 4️⃣ Gestion des images
 
@@ -246,7 +231,6 @@ deploy.sh
 
 - Pull côté TAF
 
----
 
 # RÉSULTAT FINAL
 
@@ -259,10 +243,8 @@ Le système est :
 ✔ Déployé sur AWS  
 ✔ Documenté
 
----
 
 # Conclusion
 
 Ce projet démontre une architecture DevOps complète, réaliste et fonctionnelle, adaptée à un contexte académique et pouvant évoluer vers une architecture plus avancée.
 
----
