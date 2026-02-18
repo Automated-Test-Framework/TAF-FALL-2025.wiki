@@ -125,6 +125,74 @@ src/main/java/ca/etsmtl/taf/
 
 ### Gestion des exceptions - Points spécifiques
 
+- `AuthEntryPointJwt.commence()` : Capture erreurs auth → JSON avec status 401
+- Pas de `@ControllerAdvice` global détecté
+- Exceptions métier non centralisées
+
+---
+
+### Sécurité - Configuration détaillée
+
+**SecurityFilterChain :**
+
+- CORS activé + CSRF désactivé (API REST)
+- SessionCreationPolicy.STATELESS (JWT)
+- `AuthTokenFilter` avant `UsernamePasswordAuthenticationFilter`
+- BCrypt pour encodage mots de passe
+
+**Endpoints sécurisés :**
+
+- `/api/test/all` : Accès libre
+- `/api/test/user` : Role USER ou ADMIN requis
+- `/api/test/admin` : Role ADMIN uniquement
+- Autres endpoints : Sécurité par défaut
+
+---
+
+### Communication microservices
+
+**TestApiController pattern :**
+
+1. Reçoit `TestApiRequest`
+2. Construit URI via configuration : `${testAPI_url}:${testAPI_port}/microservice/testapi/checkApi`
+3. Sérialise en JSON via `ObjectMapper`
+4. HttpClient POST avec headers application/json
+5. Retourne réponse brute du microservice
+
+---
+
+## Guide rapide de prise en main
+
+**Fichiers prioritaires à lire**
+
+1. **TestAutomationFrameworkApplication.java** - Point d'entrée avec `@EnableDiscoveryClient`, `@EnableMongoAuditing`
+2. **application.yml** - Configuration complète avec variables d'environnement
+3. **WebSecurityConfig.java** - Configuration sécurité JWT + autorisation
+4. **TestController.java** - API REST basique avec exemples sécurité
+5. **TestApiController.java** - Pattern proxy microservices
+6. **Entity package** - Modèle de données complet avec relations
+7. **AuthTokenFilter.java** - Mécanisme validation JWT
+
+---
+
+**Configuration importante - Variables requises**
+
+***Base de données :***
+
+- `DB_URI`, `DB_NAME`, `DB_AUTH` : Configuration MongoDB
+
+***Authentification :***
+
+- `JWT_SECRET`, `JWT_EXPIRES` : Configuration tokens JWT
+
+***Microservices :***
+
+- `TEST_API_SERVICE_URL`, `TEST_API_SERVICE_PORT` : Service API externe
+- `SELENIUM_URL`, `SELENIUM_PORT` : Container Selenium
+
+***Service Discovery :***
+
+- `EUREKA_HOST`, `EUREKA_PORT`, `EUREKA_USERNAME`, `EUREKA_PASSWORD`
 
 
 
