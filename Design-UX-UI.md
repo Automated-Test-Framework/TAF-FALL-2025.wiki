@@ -1,4 +1,3 @@
-# Design UX/UI
 Cette section documente l'approche UX/UI adoptée pour notre application, visant à offrir une expérience utilisateur intuitive et efficace.
 
 ## Objectifs de la session
