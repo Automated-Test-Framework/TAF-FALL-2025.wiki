@@ -5,8 +5,8 @@ Pour cette session, nous avons décidé d'améliorer l'aspect visuel de l'applic
 
 ## Accès aux maquettes (Figma)
 Vous pouvez consulter l'ensemble de la maquette via le lien suivant :
-[Projet Figma - UI TAF](https://www.figma.com/design/wSNWI0ouIqX1hbCuLA4fgG/UI-TAF?node-id=58689-2132&t=ST7IZXLhVTJo06a4-1)
-[Prototype Figma - UI TAF](https://www.figma.com/proto/wSNWI0ouIqX1hbCuLA4fgG/UI-TAF?page-id=58689%3A2132&node-id=58699-4656&p=f&viewport=-129%2C-1104%2C0.31&t=4jtzXi2lg9G7ASwU-1&scaling=scale-down&content-scaling=fixed&starting-point-node-id=58699%3A4656)
+* [Projet Figma - UI TAF](https://www.figma.com/design/wSNWI0ouIqX1hbCuLA4fgG/UI-TAF?node-id=58689-2132&t=ST7IZXLhVTJo06a4-1)
+* [Prototype Figma - UI TAF](https://www.figma.com/proto/wSNWI0ouIqX1hbCuLA4fgG/UI-TAF?page-id=58689%3A2132&node-id=58699-4656&p=f&viewport=-129%2C-1104%2C0.31&t=4jtzXi2lg9G7ASwU-1&scaling=scale-down&content-scaling=fixed&starting-point-node-id=58699%3A4656)
 
 
 Le fichier est structuré en trois sections principales :
