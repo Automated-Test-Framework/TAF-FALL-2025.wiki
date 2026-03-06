@@ -3,8 +3,7 @@ Cette section documente l'approche UX/UI adoptée pour notre application, visant
 ## Objectifs de la session
 Pour cette session, nous avons décidé d'améliorer l'aspect visuel de l'application en établissant des bases concrètes sur le design. Notre travail s'est concentré sur la définition de parcours utilisateurs fluides ainsi que sur l'optimisation du contenu et de la structure de chaque page.
 
-[Formulaire retour utilisateurs] (https://docs.google.com/spreadsheets/d/1Atxb6EuoWMsl1fMyU-PwrOkxxK44vHjBlLEyG0slXvg/edit?usp=sharing)
-
+[Formulaire retour utilisateurs](https://docs.google.com/spreadsheets/d/1Atxb6EuoWMsl1fMyU-PwrOkxxK44vHjBlLEyG0slXvg/edit?usp=sharing)
 
 ## Accès aux maquettes (Figma)
 Vous pouvez consulter l'ensemble de la maquette via le lien suivant :
