@@ -93,6 +93,79 @@ Les définitions de tests peuvent être exportées et importées au format CSV p
 
 > **Note :** Les résultats d'exécution sont conservés **en mémoire côté frontend uniquement**. Un rafraîchissement de la page réinitialise les résultats (les définitions de tests restent).
 
+### Mode Gherkin (BDD)
+
+Le **Mode Gherkin** offre une alternative au formulaire tableau classique. Il permet de rédiger les tests d'API en syntaxe [Gherkin](https://cucumber.io/docs/gherkin/) (Given/When/Then), le format standard BDD utilisé par Cucumber.
+
+**Accès :** Cliquer sur le bouton **« Mode Gherkin »** en haut de la page Tests API. L'éditeur remplace le tableau avec une zone d'édition à coloration syntaxique en temps réel.
+
+#### Syntaxe supportée
+
+Chaque `Scenario` dans le fichier Gherkin est converti en **un test** dans le tableau.
+
+```gherkin
+Feature: API Tests
+
+  Scenario: Vérifier GET endpoint
+    Given the API method is "GET"
+    And the API URL is "https://jsonplaceholder.typicode.com/posts/1"
+    And the expected status code is 200
+    And the header "Accept" is "application/json"
+    And the expected output is '{"userId": 1, "id": 1}'
+    And the expected header "Content-Type" is "application/json"
+    And the response time is 5000
+    When I execute the test
+    Then the test should pass
+
+  Scenario: Créer un post via POST
+    Given the API method is "POST"
+    And the API URL is "https://jsonplaceholder.typicode.com/posts"
+    And the expected status code is 201
+    And the header "Content-Type" is "application/json"
+    And the input is '{"title": "foo", "body": "bar", "userId": 1}'
+    When I execute the test
+    Then the test should pass
+```
+
+#### Étapes reconnues
+
+| Étape | Pattern | Exemple |
+|-------|---------|---------|
+| Méthode HTTP | `the API method is "METHOD"` | `Given the API method is "POST"` |
+| URL de l'API | `the API URL is "URL"` | `And the API URL is "https://..."` |
+| Code statut | `the expected status code is CODE` | `And the expected status code is 200` |
+| En-tête requête | `the header "KEY" is "VALUE"` | `And the header "Accept" is "application/json"` |
+| Corps requête | `the input is 'JSON'` | `And the input is '{"key": "val"}'` |
+| Sortie attendue | `the expected output is 'JSON'` | `And the expected output is '{"id": 1}'` |
+| En-tête réponse attendu | `the expected header "KEY" is "VALUE"` | `And the expected header "Content-Type" is "..."` |
+| Temps de réponse max | `the response time is MS` | `And the response time is 5000` |
+| Exécuter | `I execute the test` | `When I execute the test` |
+| Résultat | `the test should pass` / `fail` | `Then the test should pass` |
+
+#### Fonctions de l'éditeur
+
+| Bouton | Action |
+|--------|--------|
+| **Exemple** | Charge un template Gherkin pré-rempli avec deux scénarios |
+| **Importer** | Charge un fichier `.feature` depuis le disque |
+| **Exporter** | Télécharge le contenu actuel en fichier `.feature` |
+| **Aperçu** | Affiche un panneau latéral avec les tests détectés en temps réel |
+| **Appliquer** | Convertit les scénarios en tests, les ajoute au tableau, et ferme l'éditeur |
+| **Fermer** | Quitte le mode Gherkin sans appliquer les changements |
+
+#### Conversion bidirectionnelle
+
+La conversion est **bidirectionnelle** :
+- **Tableau → Gherkin** : les tests existants dans le tableau sont automatiquement convertis en syntaxe Gherkin lorsqu'on entre en mode Gherkin
+- **Gherkin → Tableau** : en cliquant « Appliquer », les scénarios Gherkin sont parsés et remplacent les tests du tableau
+
+#### Implémentation technique
+
+Le parsing Gherkin est réalisé **entièrement côté frontend** via un **parseur natif TypeScript** avec des expressions régulières. Aucune dépendance externe n'est requise et aucune modification backend n'est nécessaire. Les composants principaux :
+
+- `GherkinParserService` — service Angular qui utilise des expressions régulières pour parser le texte Gherkin ligne par ligne, extraire les scénarios et remplir le modèle `testModel2`. Supporte aussi la conversion inverse (tableau → Gherkin)
+- `GherkinEditorComponent` — composant éditeur avec coloration syntaxique CSS (textarea transparent sur couche `<pre>` colorée), gestion du scroll synchronisé et support du Tab pour l'indentation
+
 ## Format des requêtes et réponses
 
 ### Requête — `POST /api/testapi/checkApi`
@@ -361,7 +434,7 @@ docker compose -f docker-compose-local-test.yml up -d --build
 - Ajout d'annotations `@NonNull` pour supprimer les avertissements du compilateur
 - Réécriture du README avec documentation complète des tests d'API
 
-### Phase 4 — Renouvellement des tokens (Refresh Token)
+### Phase 2 — Renouvellement des tokens (Refresh Token)
 
 **Backend (Spring Boot) :**
 - Ajout de `generateRefreshToken()` et `getUserNameFromExpiredJwtToken()` dans `JwtUtils` pour gérer la création et la validation des refresh tokens
@@ -385,6 +458,22 @@ docker compose -f docker-compose-local-test.yml up -d --build
 **Configuration Docker :**
 - Ajout de la variable `JWT_REFRESH_EXPIRES` dans `docker-compose-local-test.yml`
 
+### Phase 3 — Mode Gherkin (Éditeur BDD)
+
+**Frontend (Angular) :**
+- Nouveau `GherkinParserService` : parsing de texte Gherkin via un **parseur natif TypeScript** (expressions régulières ligne par ligne) → conversion en `testModel2[]`, et conversion inverse `testModel2[] → Gherkin`. Aucune dépendance externe requise
+- Nouveau `GherkinEditorComponent` : éditeur plein écran avec coloration syntaxique CSS en temps réel (mots-clés, steps, strings, nombres, commentaires, tags), aperçu latéral des tests détectés, import/export `.feature`, support Tab
+- Modification de `TestApiComponent` : bouton de bascule Mode Gherkin / Mode Tableau, conversion bidirectionnelle automatique
+- Ajout de `clearTests()` dans `TestApiService` pour réinitialiser la liste avant import Gherkin
+- Enregistrement de `GherkinEditorComponent` et `MatTooltipModule` dans `AppModule`
+
+> **Note :** L'implémentation initiale utilisait `@cucumber/gherkin` + `@cucumber/messages`, mais une incompatibilité de la v32 (`StepKeywordType` manquant) causait une page blanche au démarrage. Le parseur a été réécrit en TypeScript natif, éliminant toute dépendance externe et réduisant le bundle de 879 KB à 686 KB.
+
+**Tests unitaires frontend ajoutés :**
+- `GherkinParserService` : 16 tests (parsing simple/multi-scénarios, tous les types de steps, erreurs, round-trip, template)
+- `GherkinEditorComponent` : 14 tests (création, chargement, parsing, coloration syntaxique, aperçu, émission d'événements)
+- Mise à jour de `TestApiComponent` spec : ajout des providers requis + 6 tests pour le mode Gherkin
+
 ## Technologies
 
 | Composant | Version | Rôle |
@@ -392,22 +481,23 @@ docker compose -f docker-compose-local-test.yml up -d --build
 | Java | 17 | Langage backend |
 | Spring Boot | 3.5.10 | Framework backend |
 | **Rest-Assured** | **5.5.0** | **Exécution des tests d'API** |
-| Angular | 14 | Framework frontend |
+| Angular | 13.3 | Framework frontend |
 | MongoDB | latest | Stockage utilisateurs/rôles |
 | Maven | 3.9+ | Build backend |
 | jjwt | 0.9.1 | Tokens JWT |
 | springdoc-openapi | 2.6.0 | Swagger UI |
+| Parseur Gherkin natif | — | Parsing Gherkin (BDD) côté frontend (TypeScript, sans dépendance externe) |
 
 ## Tests unitaires (régression)
 
-Le module backend dispose d'une suite de **67 tests unitaires** (JUnit 5 + Mockito) couvrant la sécurité, les contrôleurs et les entités.
+Le module backend dispose d'une suite de **79 tests unitaires** (JUnit 5 + Mockito) couvrant la sécurité, les contrôleurs, les entités et les utilitaires.
 
 | Métrique | Valeur |
 |---|---|
-| Tests totaux | 67 (67 réussis, 0 ignoré) |
-| Couverture instructions | 61%+ |
-| Couverture branches | 33%+ |
-| Modules sécurité (jwt, oauth2, services) | **97–100% instructions, 100% branches** |
+| Tests totaux | 79 (79 réussis, 0 ignoré, 0 échec) |
+| Couverture instructions | **100%** (toutes les 20 classes de l'équipe) |
+| Couverture branches | **100%** (toutes les 20 classes de l'équipe) |
+| Couverture lignes | **100%** (toutes les 20 classes de l'équipe) |
 
 ### Exécution
 
@@ -426,12 +516,13 @@ mvn test -pl backend -am
 
 | Couche | Classes testées | Tests |
 |---|---|---|
-| JWT | `JwtUtils`, `AuthTokenFilter`, `AuthEntryPointJwt` | 18 |
+| JWT | `JwtUtils`, `AuthTokenFilter`, `AuthEntryPointJwt` | 21 |
 | OAuth2 | `OAuth2LoginSuccessHandler` | 6 |
 | Services | `UserDetailsImpl`, `UserDetailsServiceImpl` | 10 |
 | Config | `WebSecurityConfig` | 4 |
-| Contrôleurs | `AuthController`, `OAuth2Controller`, `TestController`, `TestApiController` | 17 |
-| Entités / DTOs | `User`, `JwtResponse`, `MessageResponse` | 11 |
+| Contrôleurs | `AuthController`, `OAuth2Controller`, `TestController`, `TestApiController` | 20 |
+| Entités / DTOs | `User`, `JwtResponse`, `MessageResponse`, `RefreshTokenRequest` | 13 |
+| Utilitaires | `JsonComparator`, `JsonFieldComparator`, `RequestController` | 4 |
 | Application | `TestAutomationFrameworkApplicationTests` | 1 |
 
 Les contrôleurs d'autres équipes (`TestSeleniumController`, `GatlingApiController`) ne sont pas testés car ils nécessitent des services externes.
