@@ -212,10 +212,12 @@ La validation du temps de réponse (`actual < expected`) est implémentée dans 
 ### Via curl
 
 ```bash
-# 1. Se connecter
-TOKEN=$(curl -s -X POST http://localhost:8084/api/auth/signin \
+# 1. Se connecter (retourne accessToken + refreshToken)
+RESPONSE=$(curl -s -X POST http://localhost:8084/api/auth/signin \
   -H "Content-Type: application/json" \
-  -d '{"username":"user1","password":"password123"}' | jq -r '.accessToken')
+  -d '{"username":"user1","password":"password123"}')
+TOKEN=$(echo $RESPONSE | jq -r '.accessToken')
+REFRESH=$(echo $RESPONSE | jq -r '.refreshToken')
 
 # 2. Lancer un test d'API
 curl -X POST http://localhost:8084/api/testapi/checkApi \
@@ -227,6 +229,13 @@ curl -X POST http://localhost:8084/api/testapi/checkApi \
     "statusCode": 200,
     "expectedOutput": "{\"userId\": 1, \"id\": 1}"
   }'
+
+# 3. Renouveler le token (quand l'access token expire)
+NEW_RESPONSE=$(curl -s -X POST http://localhost:8084/api/auth/refresh-token \
+  -H "Content-Type: application/json" \
+  -d "{\"refreshToken\":\"$REFRESH\"}")
+TOKEN=$(echo $NEW_RESPONSE | jq -r '.accessToken')
+REFRESH=$(echo $NEW_RESPONSE | jq -r '.refreshToken')
 ```
 
 ## Authentification
@@ -235,10 +244,53 @@ Tous les endpoints de test nécessitent un token JWT. Deux méthodes de connexio
 
 | Méthode | Description |
 |---------|-------------|
-| **JWT** | Inscription (`POST /api/auth/signup`) + Connexion (`POST /api/auth/signin`) → `accessToken` dans l'en-tête `Authorization: Bearer <token>` |
-| **Google OAuth2** | Cliquer sur « Se connecter avec Google » sur la page de login → le backend crée le compte automatiquement et retourne un JWT |
+| **JWT** | Inscription (`POST /api/auth/signup`) + Connexion (`POST /api/auth/signin`) → `accessToken` + `refreshToken` dans l'en-tête `Authorization: Bearer <token>` |
+| **Google OAuth2** | Cliquer sur « Se connecter avec Google » sur la page de login → le backend crée le compte automatiquement et retourne un JWT + refresh token |
 
 > Google OAuth2 nécessite les variables `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` configurées au démarrage Docker. Sans elles, seul le login JWT fonctionne.
+
+### Renouvellement des tokens (Refresh Token)
+
+Le système utilise un mécanisme de **rotation de tokens** pour maintenir la session utilisateur sans re-authentification :
+
+| Paramètre | Valeur | Variable d'environnement |
+|-----------|--------|-------------------------|
+| Durée access token | **30 minutes** | `JWT_EXPIRES=1800000` |
+| Durée refresh token | **7 jours** | `JWT_REFRESH_EXPIRES=604800000` |
+
+**Flux de renouvellement :**
+
+```
+Frontend                    Backend
+┌──────────┐               ┌──────────────────┐
+│ Requête  │──── 401 ─────>│ Token expiré     │
+│          │               │                  │
+│ Intercep │──POST────────>│ /api/auth/       │
+│ teur     │  refreshToken │ refresh-token    │
+│ Angular  │<─────────────>│ Nouveau access + │
+│          │               │ refresh token    │
+│ Rejeu    │──── 200 ─────>│ Requête originale│
+└──────────┘               └──────────────────┘
+```
+
+**Endpoint : `POST /api/auth/refresh-token`**
+
+```json
+// Requête
+{ "refreshToken": "eyJhbGciOiJIUzUxMiJ9..." }
+
+// Réponse (succès)
+{
+  "accessToken": "eyJhbGciOiJIUzUxMiJ9...",
+  "refreshToken": "eyJhbGciOiJIUzUxMiJ9...",
+  "tokenType": "Bearer"
+}
+
+// Réponse (refresh token expiré) → 401
+{ "message": "Refresh token is expired. Please sign in again." }
+```
+
+> **Note :** L'implémentation actuelle est **stateless** (sans stockage en base de données). Le refresh token est un JWT signé avec une durée de vie de 7 jours. Une amélioration future pourrait ajouter la révocation via MongoDB.
 
 <img width="50%" height="50%" src="https://github.com/user-attachments/assets/a578a9ac-32aa-4c31-9b3b-87c72aeacbf3" />
 
@@ -309,6 +361,30 @@ docker compose -f docker-compose-local-test.yml up -d --build
 - Ajout d'annotations `@NonNull` pour supprimer les avertissements du compilateur
 - Réécriture du README avec documentation complète des tests d'API
 
+### Phase 4 — Renouvellement des tokens (Refresh Token)
+
+**Backend (Spring Boot) :**
+- Ajout de `generateRefreshToken()` et `getUserNameFromExpiredJwtToken()` dans `JwtUtils` pour gérer la création et la validation des refresh tokens
+- Nouvel endpoint `POST /api/auth/refresh-token` dans `AuthController` avec rotation de tokens (un nouveau access token ET un nouveau refresh token sont émis à chaque renouvellement)
+- Nouveau DTO `RefreshTokenRequest` pour la requête de renouvellement
+- Extension de `JwtResponse` pour inclure le `refreshToken` dans la réponse de connexion
+- Mise à jour de `OAuth2LoginSuccessHandler` pour générer un refresh token lors de la connexion Google OAuth2
+- Configuration via `application.yml` : `jwtRefreshExpirationMs` (7 jours par défaut)
+
+**Frontend (Angular) :**
+- Réécriture complète de `auth.interceptor.ts` : détection du 401, appel automatique au refresh endpoint, file d'attente des requêtes concurrentes via `BehaviorSubject`, rejeu transparent
+- Ajout de `saveRefreshToken()` / `getRefreshToken()` dans `TokenStorageService` (sessionStorage)
+- Ajout de `refreshToken()` dans `AuthService` pour appeler l'endpoint de renouvellement
+- Compatibilité des noms de champs : `data.refreshToken || data.refresh` (backend direct vs microservice auth via gateway)
+
+**Tests unitaires ajoutés :**
+- 3 tests dans `JwtUtilsTest` : génération du refresh token, extraction du username depuis un token expiré, rejet d'un refresh token invalide
+- 3 tests dans `AuthControllerTest` : renouvellement réussi, refresh token expiré (401), refresh token invalide (401)
+- Mise à jour de `JwtResponseTest` pour le constructeur à 7 paramètres
+
+**Configuration Docker :**
+- Ajout de la variable `JWT_REFRESH_EXPIRES` dans `docker-compose-local-test.yml`
+
 ## Technologies
 
 | Composant | Version | Rôle |
@@ -324,13 +400,13 @@ docker compose -f docker-compose-local-test.yml up -d --build
 
 ## Tests unitaires (régression)
 
-Le module backend dispose d'une suite de **61 tests unitaires** (JUnit 5 + Mockito) couvrant la sécurité, les contrôleurs et les entités.
+Le module backend dispose d'une suite de **67 tests unitaires** (JUnit 5 + Mockito) couvrant la sécurité, les contrôleurs et les entités.
 
 | Métrique | Valeur |
 |---|---|
-| Tests totaux | 61 (60 réussis, 1 ignoré) |
-| Couverture instructions | 61% |
-| Couverture branches | 33% |
+| Tests totaux | 67 (67 réussis, 0 ignoré) |
+| Couverture instructions | 61%+ |
+| Couverture branches | 33%+ |
 | Modules sécurité (jwt, oauth2, services) | **97–100% instructions, 100% branches** |
 
 ### Exécution
@@ -350,12 +426,13 @@ mvn test -pl backend -am
 
 | Couche | Classes testées | Tests |
 |---|---|---|
-| JWT | `JwtUtils`, `AuthTokenFilter`, `AuthEntryPointJwt` | 15 |
+| JWT | `JwtUtils`, `AuthTokenFilter`, `AuthEntryPointJwt` | 18 |
 | OAuth2 | `OAuth2LoginSuccessHandler` | 6 |
 | Services | `UserDetailsImpl`, `UserDetailsServiceImpl` | 10 |
 | Config | `WebSecurityConfig` | 4 |
-| Contrôleurs | `AuthController`, `OAuth2Controller`, `TestController`, `TestApiController` | 14 |
-| Entités / DTOs | `User`, `Role`, `JwtResponse`, `MessageResponse` | 11 |
+| Contrôleurs | `AuthController`, `OAuth2Controller`, `TestController`, `TestApiController` | 17 |
+| Entités / DTOs | `User`, `JwtResponse`, `MessageResponse` | 11 |
+| Application | `TestAutomationFrameworkApplicationTests` | 1 |
 
 Les contrôleurs d'autres équipes (`TestSeleniumController`, `GatlingApiController`) ne sont pas testés car ils nécessitent des services externes.
 
