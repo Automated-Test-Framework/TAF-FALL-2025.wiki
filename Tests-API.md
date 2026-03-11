@@ -15,7 +15,7 @@ Ce module est développé par l'**Équipe 3** dans le cadre du **Projet #3 — A
 | **frontend** | Interface Angular — construction et visualisation des tests | 4300 → 4200 |
 | **backend** | API Spring Boot — authentification, routage vers les microservices | 8084 → 8080 |
 | **testapi** | Exécution des tests d'API via **Rest-Assured** | 8086 → 8082 |
-| **mongodb** | Base de données (utilisateurs, rôles, projets) | 27017 |
+| **mongodb** | Base de données (utilisateurs, rôles, projets, définitions de tests API) | 27017 |
 
 Tous les services s'enregistrent auprès d'**Eureka** (registry, port 8761) pour la découverte de services.
 
@@ -51,7 +51,7 @@ Après connexion, la page **Tests API** affiche un tableau avec les colonnes sui
 | **Temps de réponse** | Temps de réponse attendu (affiché mais non validé actuellement) |
 | **Statut attendu** | Code HTTP attendu |
 | **Résultat** | Verdict : **vert** (pass) ou **rouge** (fail) avec tooltip d'erreurs |
-| **Action** | Bouton de suppression |
+| **Action** | Bouton de modification (crayon) et bouton de suppression |
 
 **Barre d'actions :**
 - **« Lancer les tests »** — exécute tous les tests du tableau en parallèle
@@ -61,9 +61,9 @@ Après connexion, la page **Tests API** affiche un tableau avec les colonnes sui
 
 <img width="50%" height="50%" src="https://github.com/user-attachments/assets/a4afa3dd-e7a5-43de-af19-5285e5e9a3a6" />
 
-### Formulaire d'ajout de test
+### Formulaire d'ajout / modification de test
 
-En cliquant sur **+**, un dialogue s'ouvre avec les champs suivants :
+En cliquant sur **+** (ajout) ou sur l'icône **crayon** (modification), un dialogue s'ouvre avec les champs suivants. En mode modification, les champs sont pré-remplis avec les valeurs existantes :
 
 | Champ | Type | Description |
 |-------|------|-------------|
@@ -91,7 +91,7 @@ Après l'exécution :
 
 Les définitions de tests peuvent être exportées et importées au format CSV pour faciliter le partage entre membres de l'équipe ou la réutilisation entre sessions.
 
-> **Note :** Les résultats d'exécution sont conservés **en mémoire côté frontend uniquement**. Un rafraîchissement de la page réinitialise les résultats (les définitions de tests restent).
+> **Note :** Les résultats d'exécution sont conservés **en mémoire côté frontend uniquement**. Un rafraîchissement de la page réinitialise les résultats, mais les **définitions de tests sont persistées dans MongoDB** et rechargées automatiquement.
 
 ### Mode Gherkin (BDD)
 
@@ -157,7 +157,7 @@ Feature: API Tests
 
 La conversion est **bidirectionnelle** :
 - **Tableau → Gherkin** : les tests existants dans le tableau sont automatiquement convertis en syntaxe Gherkin lorsqu'on entre en mode Gherkin
-- **Gherkin → Tableau** : en cliquant « Appliquer », les scénarios Gherkin sont parsés et remplacent les tests du tableau
+- **Gherkin → Tableau** : en cliquant « Appliquer », les scénarios Gherkin sont parsés et ajoutés aux tests existants du tableau
 
 #### Implémentation technique
 
@@ -168,7 +168,7 @@ Le parsing Gherkin est réalisé **entièrement côté frontend** via un **parse
 
 ## Format des requêtes et réponses
 
-### Requête — `POST /api/testapi/checkApi`
+### Exécution de test — `POST /api/testapi/checkApi`
 
 ```json
 {
@@ -228,6 +228,38 @@ Le parsing Gherkin est réalisé **entièrement côté frontend** via un **parse
   "messages": ["❌ Impossible de joindre l'API cible à https://..."]
 }
 ```
+
+### Persistance des définitions — CRUD `/api/testapi/definitions`
+
+Les définitions de tests sont persistées dans MongoDB et gérées via une API CRUD protégée par JWT. Chaque utilisateur ne voit que ses propres définitions (isolation par `username` extrait du token JWT).
+
+| Méthode | Endpoint | Description |
+|---------|----------|-------------|
+| `GET` | `/api/testapi/definitions` | Lister toutes les définitions de l'utilisateur connecté |
+| `POST` | `/api/testapi/definitions` | Créer une nouvelle définition |
+| `PUT` | `/api/testapi/definitions/{id}` | Modifier une définition (403 si pas propriétaire) |
+| `DELETE` | `/api/testapi/definitions/{id}` | Supprimer une définition (403 si pas propriétaire) |
+
+**Schéma du document MongoDB (`api_test_definitions`) :**
+
+```json
+{
+  "_id": "ObjectId(...)",
+  "username": "equipe3",
+  "method": "GET",
+  "apiUrl": "https://jsonplaceholder.typicode.com/posts/1",
+  "headers": { "Accept": "application/json" },
+  "expectedHeaders": {},
+  "input": "",
+  "expectedOutput": "{\"userId\": 1}",
+  "statusCode": 200,
+  "responseTime": 5000,
+  "createdAt": "2026-03-11T...",
+  "updatedAt": "2026-03-11T..."
+}
+```
+
+> **Note :** Ce schéma est un design préliminaire pour les besoins du module TestAPI. Il est prévu de l'harmoniser avec les collections des autres équipes (Selenium, Gatling) lors d'une phase de consolidation ultérieure.
 
 ## Assertions de validation
 
@@ -458,6 +490,35 @@ docker compose -f docker-compose-local-test.yml up -d --build
 **Configuration Docker :**
 - Ajout de la variable `JWT_REFRESH_EXPIRES` dans `docker-compose-local-test.yml`
 
+### Phase 2 — Persistance MongoDB & Corrections frontend
+
+**Backend — Persistance MongoDB :**
+- Nouvelle entité `ApiTestDefinition` (`api_test_definitions`) : document MongoDB stockant les définitions de tests par utilisateur (méthode, URL, headers, sortie attendue, etc.)
+- Nouveau `ApiTestDefinitionRepository` avec requête `findByUsername()` pour l'isolation par utilisateur JWT
+- Nouveau `ApiTestDefinitionController` : CRUD complet à `/api/testapi/definitions` (GET, POST, PUT, DELETE) avec vérification de propriété (403 si l'utilisateur n'est pas le propriétaire)
+- 9 tests unitaires couvrant le CRUD, la vérification de propriété, et les cas 404/403
+
+**Frontend — Persistance HTTP & Édition :**
+- `TestApiService` : ajout de `loadDefinitions()`, `addTestOnList()` (POST), `updateTest()` (PUT), `deleteTest()` (DELETE) avec conversion `toBackend()` / `fromBackend()`
+- `testModel2` : ajout du champ `mongoId?: string` pour tracer l'ID MongoDB
+- `TestApiComponent` : chargement des définitions au `ngOnInit()`, ajout de `editTest()` pour ouvrir le dialogue en mode modification
+- `AddTestDialogComponent` : mode édition avec pré-remplissage des champs, titre dynamique « Ajouter » / « Modifier »
+- Bouton crayon dans la colonne Action du tableau
+
+**Corrections de bugs frontend :**
+- `deleteTest()` utilisait `id - 1` comme index → remplacé par `findIndex()` + renumérotation séquentielle
+- `ngOnInit()` appelé à chaque fermeture de dialogue → supprimé (fuite d'abonnements et conditions de course)
+- `onGherkinTestsReady()` appelait `clearTests()` avant d'ajouter les tests Gherkin → les tests existants sont maintenant conservés
+
+**Infrastructure :**
+- Ajout de `EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"` dans `docker-compose-local-test.yml` pour résoudre les erreurs 500 intermittentes (Eureka enregistrait le container ID au lieu de l'IP)
+
+**Nettoyage :**
+- Suppression de `TestController` (endpoints scaffolding obsolètes `/api/test/all`, `/api/test/user`, `/api/test/admin`) et de ses tests
+- Suppression de la règle `permitAll()` pour `/api/test/**` dans `WebSecurityConfig`
+
+> **Note :** Le schéma `api_test_definitions` est un design préliminaire pour les besoins du module TestAPI. Il est prévu de l'harmoniser avec les collections des autres équipes (Selenium, Gatling, Performance) lors d'une phase de consolidation ultérieure.
+
 ### Phase 3 — Mode Gherkin (Éditeur BDD)
 
 **Frontend (Angular) :**
@@ -490,14 +551,14 @@ docker compose -f docker-compose-local-test.yml up -d --build
 
 ## Tests unitaires (régression)
 
-Le module backend dispose d'une suite de **79 tests unitaires** (JUnit 5 + Mockito) couvrant la sécurité, les contrôleurs, les entités et les utilitaires.
+Le module backend dispose d'une suite de **84 tests unitaires** (JUnit 5 + Mockito) couvrant la sécurité, les contrôleurs, les entités et les utilitaires.
 
 | Métrique | Valeur |
 |---|---|
-| Tests totaux | 79 (79 réussis, 0 ignoré, 0 échec) |
-| Couverture instructions | **100%** (toutes les 20 classes de l'équipe) |
-| Couverture branches | **100%** (toutes les 20 classes de l'équipe) |
-| Couverture lignes | **100%** (toutes les 20 classes de l'équipe) |
+| Tests totaux | 84 (83 réussis, 1 ignoré, 0 échec) |
+| Couverture instructions | **100%** (toutes les classes de l'équipe) |
+| Couverture branches | **100%** (toutes les classes de l'équipe) |
+| Couverture lignes | **100%** (toutes les classes de l'équipe) |
 
 ### Exécution
 
@@ -519,8 +580,8 @@ mvn test -pl backend -am
 | JWT | `JwtUtils`, `AuthTokenFilter`, `AuthEntryPointJwt` | 21 |
 | OAuth2 | `OAuth2LoginSuccessHandler` | 6 |
 | Services | `UserDetailsImpl`, `UserDetailsServiceImpl` | 10 |
-| Config | `WebSecurityConfig` | 4 |
-| Contrôleurs | `AuthController`, `OAuth2Controller`, `TestController`, `TestApiController` | 20 |
+| Config | `WebSecurityConfig` | 3 |
+| Contrôleurs | `AuthController`, `OAuth2Controller`, `TestApiController`, `ApiTestDefinitionController` | 26 |
 | Entités / DTOs | `User`, `JwtResponse`, `MessageResponse`, `RefreshTokenRequest` | 13 |
 | Utilitaires | `JsonComparator`, `JsonFieldComparator`, `RequestController` | 4 |
 | Application | `TestAutomationFrameworkApplicationTests` | 1 |
