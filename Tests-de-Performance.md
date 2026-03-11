@@ -1,7 +1,7 @@
 ## Vue d'ensemble
 
 Le module **Tests de Performance** permet aux utilisateurs de mesurer la réactivité et la stabilité de leurs APIs et services en simulant des charges d'utilisateurs. Le système intègre deux outils de référence de l'industrie :
-- **Gatling** : Pour des tests de charge basés sur des scénarios complexes et une analyse statistique évoluée (Scala/Akka).
+- **Gatling** : Pour des tests de charge basés sur des scénarios complexes et une analyse statistique évoluée.
 - **JMeter** : Pour des tests de performance polyvalents (HTTP, HTTPS, FTP) utilisant des plans de test basés sur des threads.
 
 Les utilisateurs configurent leurs tests via une interface à étapes (stepper) et visualisent les résultats sous forme de rapports détaillés directement dans l'application.
@@ -111,7 +111,7 @@ L'interface est alors accessible sur [http://localhost:4400](http://localhost:44
 | Core | Spring Boot | 3.x |
 | Performance | Gatling | 3.11.x |
 | Performance | JMeter | 5.6.3 |
-| Langage | Java / Scala | 17 / 2.13 |
+| Langage | Java | 17 |
 | Frontend | Angular | 14+ |
 | Database | MongoDB | latest |
 
