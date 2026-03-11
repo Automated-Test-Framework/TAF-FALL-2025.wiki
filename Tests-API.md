@@ -48,9 +48,9 @@ Après connexion, la page **Tests API** affiche un tableau avec les colonnes sui
 | **#** | Numéro du test (auto-incrémenté) |
 | **Méthode** | Méthode HTTP (GET, POST, PUT, DELETE) |
 | **URL** | URL de l'API cible |
-| **Temps de réponse** | Temps de réponse attendu (affiché mais non validé actuellement) |
+| **TDR attendu (ms)** | Temps de réponse attendu en ms (optionnel, configuré par l'utilisateur) |
+| **TDR (ms)** | Temps de réponse mesuré (ms) — affiché après exécution (vert si ≤ seuil, rouge si dépassé) |
 | **Statut attendu** | Code HTTP attendu |
-| **Temps réel** | Temps de réponse mesuré (ms) — affiché après exécution |
 | **Résultat** | Verdict : **vert** (pass) ou **rouge** (fail) avec tooltip d'erreurs, **spinner** pendant l'exécution |
 | **Action** | Bouton de modification (crayon) et bouton de suppression |
 
@@ -72,7 +72,7 @@ En cliquant sur **+** (ajout) ou sur l'icône **crayon** (modification), un dial
 | **URL de l'API** | Texte | URL complète avec validation regex |
 | **Headers** | Clé/valeur dynamique | En-têtes HTTP à envoyer (bouton + pour ajouter) |
 | **Statut attendu** | Nombre | Code HTTP attendu (ex: `200`, `404`) |
-| **Temps de réponse** | Nombre | Temps max en millisecondes |
+| **Temps de réponse attendu (ms)** | Nombre | Temps max en millisecondes (optionnel) |
 | **Sortie attendue** | Textarea | Corps JSON attendu dans la réponse |
 | **En-têtes attendus** | Clé/valeur dynamique | En-têtes attendus dans la réponse |
 
@@ -579,7 +579,8 @@ docker compose -f docker-compose-local-test.yml up -d --build
 - Champ `actualResponseTime` ajouté à la réponse `Answer` pour retourner le temps de réponse mesuré
 
 **Frontend — Affichage du temps de réponse réel :**
-- Nouvelle colonne « Temps réel » dans le tableau de tests : affiche le temps de réponse mesuré après exécution
+- Colonne unique TDR scindée en deux : « TDR attendu (ms) » (seuil défini par l'utilisateur, peut être vide) et « TDR (ms) » (temps réel mesuré, vert/rouge)
+- Libellé du formulaire renommé : « Temps de réponse » → « Temps de réponse attendu (ms) »
 - Spinner (`mat-spinner`) pendant l'exécution de chaque test (remplace le `?` statique)
 - Ajout de `actualResponseTime` dans `testResponseModel` et `testModel2`
 - Les assertions `responseTime` et `expectedHeaders` sont maintenant transmises au backend proxy
