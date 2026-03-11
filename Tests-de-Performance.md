@@ -6,7 +6,6 @@ Le module **Tests de Performance** permet aux utilisateurs de mesurer la réacti
 
 Les utilisateurs configurent leurs tests via une interface à étapes (stepper) et visualisent les résultats sous forme de rapports détaillés directement dans l'application.
 
-Ce module est développé par l'**Équipe 4** (Automne 2024) dans le cadre de l'extension des capacités de TAF.
 
 ## Architecture
 
