@@ -14,7 +14,7 @@ Ce module est développé par l'**Équipe 3** dans le cadre du **Projet #3 — A
 |---------|------|---------------------|
 | **frontend** | Interface Angular — construction et visualisation des tests | 4300 → 4200 |
 | **backend** | API Spring Boot — authentification, routage vers les microservices | 8084 → 8080 |
-| **testapi** | Exécution des tests d'API via **Rest-Assured** | 8086 → 8082 |
+| **testapi** | Exécution des tests d'API via **Rest-Assured** (timeout 30s configurable) | 8086 → 8082 |
 | **mongodb** | Base de données (utilisateurs, rôles, projets, définitions de tests API) | 27017 |
 
 Tous les services s'enregistrent auprès d'**Eureka** (registry, port 8761) pour la découverte de services.
@@ -50,7 +50,8 @@ Après connexion, la page **Tests API** affiche un tableau avec les colonnes sui
 | **URL** | URL de l'API cible |
 | **Temps de réponse** | Temps de réponse attendu (affiché mais non validé actuellement) |
 | **Statut attendu** | Code HTTP attendu |
-| **Résultat** | Verdict : **vert** (pass) ou **rouge** (fail) avec tooltip d'erreurs |
+| **Temps réel** | Temps de réponse mesuré (ms) — affiché après exécution |
+| **Résultat** | Verdict : **vert** (pass) ou **rouge** (fail) avec tooltip d'erreurs, **spinner** pendant l'exécution |
 | **Action** | Bouton de modification (crayon) et bouton de suppression |
 
 **Barre d'actions :**
@@ -191,8 +192,8 @@ Le parsing Gherkin est réalisé **entièrement côté frontend** via un **parse
 | `input` | `String` | Non | Corps de la requête à envoyer (pour POST/PUT) |
 | `expectedOutput` | `String` | Non | Corps JSON attendu dans la réponse |
 | `headers` | `Map<String, String>` | Non | En-têtes HTTP à inclure dans la requête |
-
-> **Note technique :** Le microservice TestAPI accepte aussi `expectedHeaders` (en-têtes de réponse attendus) et `responseTime` (temps max en ms), mais le backend proxy ne transmet pas ces champs actuellement.
+| `expectedHeaders` | `Map<String, String>` | Non | En-têtes attendus dans la réponse |
+| `responseTime` | `int` | Non | Temps de réponse maximum en millisecondes |
 
 ### Réponse
 
@@ -205,7 +206,8 @@ Le parsing Gherkin est réalisé **entièrement côté frontend** via un **parse
     "userId": true,
     "id": true
   },
-  "messages": []
+  "messages": [],
+  "actualResponseTime": 142
 }
 ```
 
@@ -216,6 +218,7 @@ Le parsing Gherkin est réalisé **entièrement côté frontend** via un **parse
 | `output` | `String` | Corps de la réponse reçue (JSON formaté) |
 | `fieldAnswer` | `JsonNode` | Comparaison champ par champ : `{"field1": true, "field2": false}` |
 | `messages` | `List<String>` | Messages d'erreur détaillés (préfixe `❌`) |
+| `actualResponseTime` | `long` | Temps de réponse réellement mesuré (millisecondes) |
 
 **En cas d'erreur de connexion** (API cible injoignable) :
 
@@ -225,8 +228,40 @@ Le parsing Gherkin est réalisé **entièrement côté frontend** via un **parse
   "statusCode": -1,
   "output": null,
   "fieldAnswer": null,
-  "messages": ["❌ Impossible de joindre l'API cible à https://..."]
+  "messages": ["❌ Impossible de joindre l'API cible à https://..."],
+  "actualResponseTime": 0
 }
+```
+
+**En cas de timeout** (API cible ne répond pas dans le délai configuré) :
+
+```json
+{
+  "answer": false,
+  "statusCode": -1,
+  "output": null,
+  "fieldAnswer": null,
+  "messages": ["❌ Timeout de connexion dépassé (30 secondes) pour https://..."],
+  "actualResponseTime": 30000
+}
+```
+
+### Endpoint de développement — `GET /slow?delay=MS`
+
+Simule une API lente pour tester le comportement timeout.
+
+| Paramètre | Type | Contrainte | Défaut |
+|-----------|------|------------|--------|
+| `delay` | int | 100–60000 ms | 1000 |
+
+```bash
+# Réponse après 3 secondes d'attente
+curl "http://localhost:8086/slow?delay=3000"
+# -> {"message":"Waited 3000 ms"}
+
+# Valeurs hors limites retournent 400
+curl "http://localhost:8086/slow?delay=999999"
+# -> 400 Bad Request
 ```
 
 ### Persistance des définitions — CRUD `/api/testapi/definitions`
@@ -263,7 +298,7 @@ Les définitions de tests sont persistées dans MongoDB et gérées via une API 
 
 ## Assertions de validation
 
-Le microservice TestAPI exécute **3 assertions actives** sur chaque test :
+Le microservice TestAPI exécute **5 assertions** sur chaque test :
 
 ### 1. Code de statut HTTP
 
@@ -295,9 +330,23 @@ fieldAnswer: {"userId": true, "id": false}   → answer: false
 
 Vérifie que chaque paire clé/valeur de `expectedHeaders` existe dans les en-têtes de la réponse.
 
-### 4. Temps de réponse (désactivé)
+### 4. Temps de réponse
 
-La validation du temps de réponse (`actual < expected`) est implémentée dans le code source mais **actuellement commentée**. Le champ est affiché dans l'interface mais n'affecte pas le verdict pass/fail.
+Si `responseTime` est spécifié (> 0), le microservice vérifie que le temps de réponse mesuré ne dépasse pas la valeur attendue.
+
+| Attendu | Mesuré | Résultat |
+|---------|--------|----------|
+| `5000` | `142` | ✅ Pass |
+| `500` | `1200` | ❌ Fail — `"Temps de réponse dépassé: attendu < 500ms, reçu: 1200ms"` |
+
+### 5. Timeout de connexion
+
+Le microservice TestAPI applique un **timeout HTTP de 30 secondes** (configurable via `application.yml`) sur toutes les connexions sortantes. Si l'API cible ne répond pas dans ce délai, le test échoue avec un message d'erreur clair au lieu de bloquer indéfiniment.
+
+| Scénario | Résultat |
+|----------|----------|
+| API cible répond en 2s | ✅ Test exécuté normalement |
+| API cible ne répond pas après 30s | ❌ Fail — `"Timeout de connexion dépassé (30 secondes)"` |
 
 ## Exemple complet via Swagger UI / curl
 
@@ -520,6 +569,33 @@ docker compose -f docker-compose-local-test.yml up -d --build
 
 > **Note :** Le schéma `api_test_definitions` est un design préliminaire pour les besoins du module TestAPI. Il est prévu de l'harmoniser avec les collections des autres équipes (Selenium, Gatling, Performance) lors d'une phase de consolidation ultérieure.
 
+### Phase 2 — Timeout, Temps de réponse & Corrections
+
+**Backend — Timeout et `/slow` endpoint (TestAPI microservice) :**
+- Nouveau `TimeoutConfig` : `HttpClient` Apache avec connect/socket timeout de 30 secondes (configurable via `application.yml`)
+- Gestion de `SocketTimeoutException` dans `RequestController` : les requêtes qui dépassent le timeout retournent un message d'erreur clair au lieu de bloquer indéfiniment
+- Activation de la validation du temps de réponse dans `checkResponseTime()` (était commentée) : compare `actualResponseTime` vs `responseTime` attendu
+- Nouvel endpoint de développement `GET /slow?delay=MS` dans `TestApiController` pour tester le comportement timeout (bornes : 100–60000 ms)
+- Champ `actualResponseTime` ajouté à la réponse `Answer` pour retourner le temps de réponse mesuré
+
+**Frontend — Affichage du temps de réponse réel :**
+- Nouvelle colonne « Temps réel » dans le tableau de tests : affiche le temps de réponse mesuré après exécution
+- Spinner (`mat-spinner`) pendant l'exécution de chaque test (remplace le `?` statique)
+- Ajout de `actualResponseTime` dans `testResponseModel` et `testModel2`
+- Les assertions `responseTime` et `expectedHeaders` sont maintenant transmises au backend proxy
+
+**Corrections Gherkin (Phase 3 → corrections) :**
+- Bug du curseur : le curseur sautait en fin de texte après chaque frappe (coloration syntaxique réinitialisant la position)
+- Correction de `gherkin-editor.component.css` : `.editor-pane` n'était pas correctement dimensionné pour couvrir la zone d'édition
+
+**Sécurité & Robustesse :**
+- Correction d'un ReDoS (Regular Expression Denial of Service) dans la regex de validation d'URL — signalé par CodeQL (sévérité haute)
+- Validation du paramètre `delay` de `/slow` : borné entre 100–60000 ms, rejet des valeurs hors limites avec 400 Bad Request
+
+**Tests unitaires ajoutés (backend) :**
+- 2 tests de couverture pour `TestApiRequest` : `responseTime` et `expectedHeaders` getters
+- Test de `WebSecurityConfig` pour les nouvelles routes protégées
+
 ### Phase 3 — Mode Gherkin (Éditeur BDD)
 
 **Frontend (Angular) :**
@@ -543,6 +619,7 @@ docker compose -f docker-compose-local-test.yml up -d --build
 | Java | 17 | Langage backend |
 | Spring Boot | 3.5.10 | Framework backend |
 | **Rest-Assured** | **5.5.0** | **Exécution des tests d'API** |
+| Apache HttpClient | 5.x | Client HTTP avec timeout configurable (TestAPI) |
 | Angular | 13.3 | Framework frontend |
 | MongoDB | latest | Stockage utilisateurs/rôles |
 | Maven | 3.9+ | Build backend |
@@ -552,11 +629,16 @@ docker compose -f docker-compose-local-test.yml up -d --build
 
 ## Tests unitaires (régression)
 
-Le module backend dispose d'une suite de **84 tests unitaires** (JUnit 5 + Mockito) couvrant la sécurité, les contrôleurs, les entités et les utilitaires.
+Le module dispose de **175 tests unitaires** au total (backend + frontend) couvrant la sécurité, les contrôleurs, les entités, les services et les composants.
 
-| Métrique | Valeur |
+| Module | Tests | Résultat |
+|---|---|---|
+| Backend (JUnit 5 + Mockito) | 87 (86 réussis, 1 ignoré) | ✅ 0 échec |
+| Frontend (Karma + Jasmine) | 88 | ✅ 0 échec |
+| **Total** | **175** | **0 échec** |
+
+| Métrique (Backend) | Valeur |
 |---|---|
-| Tests totaux | 84 (83 réussis, 1 ignoré, 0 échec) |
 | Couverture instructions | **100%** (toutes les classes de l'équipe) |
 | Couverture branches | **100%** (toutes les classes de l'équipe) |
 | Couverture lignes | **100%** (toutes les classes de l'équipe) |
@@ -583,7 +665,7 @@ mvn test -pl backend -am
 | Services | `UserDetailsImpl`, `UserDetailsServiceImpl` | 10 |
 | Config | `WebSecurityConfig` | 3 |
 | Contrôleurs | `AuthController`, `OAuth2Controller`, `TestApiController`, `ApiTestDefinitionController` | 26 |
-| Entités / DTOs | `User`, `JwtResponse`, `MessageResponse`, `RefreshTokenRequest` | 13 |
+| Entités / DTOs | `User`, `JwtResponse`, `MessageResponse`, `RefreshTokenRequest`, `TestApiRequest` | 15 |
 | Utilitaires | `JsonComparator`, `JsonFieldComparator`, `RequestController` | 4 |
 | Application | `TestAutomationFrameworkApplicationTests` | 1 |
 
