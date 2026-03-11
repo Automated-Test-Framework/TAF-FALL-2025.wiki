@@ -423,6 +423,7 @@ docker compose -f docker-compose-local-test.yml up -d --build
 | Swagger UI | http://localhost:8084/swagger-ui.html | Interface API |
 | Eureka | http://localhost:8761 | TEAM2 enregistré |
 | Health check | http://localhost:8084/actuator/health | `{"status":"UP"}` |
+| Mongo Express | http://localhost:8881 | Interface admin MongoDB |
 
 ## Améliorations apportées par l'Équipe 3
 
