@@ -76,7 +76,7 @@ En cliquant sur **+** (ajout) ou sur l'icône **crayon** (modification), un dial
 | **Sortie attendue** | Textarea | Corps JSON attendu dans la réponse |
 | **En-têtes attendus** | Clé/valeur dynamique | En-têtes attendus dans la réponse |
 
-<img width="656" height="435" alt="image" src="https://github.com/user-attachments/assets/a2e46675-9c43-4596-8500-99cf39a9be86" />
+<img width="30%" height="30%" alt="image" src="https://github.com/user-attachments/assets/a2e46675-9c43-4596-8500-99cf39a9be86" />
 <img width="30%" height="30%" src="https://github.com/user-attachments/assets/fc2c3d94-43f9-41b5-8b1b-7d9f6c5fa7a6" />
 
 
@@ -87,7 +87,7 @@ Après l'exécution :
 - **Vert** = toutes les assertions ont passé (`answer: true`)
 - **Rouge** = au moins une assertion a échoué ; survolez pour voir le tooltip avec les messages d'erreur détaillés (préfixés par ❌)
 
-<img width="659" height="479" alt="image" src="https://github.com/user-attachments/assets/64fafa06-7088-4be3-b7ff-5fada854fb28" />
+<img width="30%" height="30%" alt="image" src="https://github.com/user-attachments/assets/64fafa06-7088-4be3-b7ff-5fada854fb28" />
 
 ### Import/Export CSV
 
