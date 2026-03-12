@@ -101,6 +101,9 @@ Le **Mode Gherkin** offre une alternative au formulaire tableau classique. Il pe
 
 **Accès :** Cliquer sur le bouton **« Mode Gherkin »** en haut de la page Tests API. L'éditeur remplace le tableau avec une zone d'édition à coloration syntaxique en temps réel.
 
+<img width="30%" height="30%" alt="image" src="https://github.com/user-attachments/assets/a151e4fe-1dff-4c53-b062-9f50e9a7507e" />
+
+
 #### Syntaxe supportée
 
 Chaque `Scenario` dans le fichier Gherkin est converti en **un test** dans le tableau.
