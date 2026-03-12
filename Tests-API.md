@@ -17,17 +17,17 @@ Ce module est développé par l'**Équipe 3** dans le cadre du **Projet #3 — A
 | **testapi** | Exécution des tests d'API via **Rest-Assured** (timeout 30s configurable) | 8086 → 8082 |
 | **mongodb** | Base de données (utilisateurs, rôles, projets, définitions de tests API) | 27017 |
 
-Tous les services s'enregistrent auprès d'**Eureka** (registry, port 8761) pour la découverte de services.
+Les services communiquent directement via les noms de service Docker Compose (pas de service discovery externe).
 
 ### Flux d'un test d'API
 
 ```
 Frontend Angular        Backend (8084)              TestAPI (8086)            API cible
-┌──────────────┐      ┌────────────────────┐      ┌──────────────────┐      ┌──────────┐
-│ Tableau de   │─POST→│ TestApiController   │─POST→│ RequestController│─HTTP→│ ex:      │
-│ tests        │      │ /api/testapi/       │      │ (Rest-Assured)   │      │ jsonplace│
-│              │←JSON─│ checkApi            │←JSON─│                  │←─────│ holder   │
-└──────────────┘      └────────────────────┘      └──────────────────┘      └──────────┘
+┌──────────────┐      ┌────────────────────┐      ┌──────────────────────┐  ┌──────────┐
+│ Tableau de   │─POST→│ TestApiController   │─POST→│ TestRequestExecutor  │─HTTP→│ ex:      │
+│ tests        │      │ /api/testapi/       │      │ (Rest-Assured)       │  │ jsonplace│
+│              │←JSON─│ checkApi            │←JSON─│                      │←─────│ holder   │
+└──────────────┘      └────────────────────┘      └──────────────────────┘  └──────────┘
 ```
 
 **Rôle de chaque couche :**
@@ -164,7 +164,7 @@ La conversion est **bidirectionnelle** :
 
 Le parsing Gherkin est réalisé **entièrement côté frontend** via un **parseur natif TypeScript** avec des expressions régulières. Aucune dépendance externe n'est requise et aucune modification backend n'est nécessaire. Les composants principaux :
 
-- `GherkinParserService` — service Angular qui utilise des expressions régulières pour parser le texte Gherkin ligne par ligne, extraire les scénarios et remplir le modèle `testModel2`. Supporte aussi la conversion inverse (tableau → Gherkin)
+- `GherkinParserService` — service Angular qui utilise des expressions régulières pour parser le texte Gherkin ligne par ligne, extraire les scénarios et remplir le modèle `TestExecution`. Supporte aussi la conversion inverse (tableau → Gherkin)
 - `GherkinEditorComponent` — composant éditeur avec coloration syntaxique CSS (textarea transparent sur couche `<pre>` colorée), gestion du scroll synchronisé et support du Tab pour l'indentation
 
 ## Format des requêtes et réponses
@@ -248,19 +248,19 @@ Le parsing Gherkin est réalisé **entièrement côté frontend** via un **parse
 
 ### Endpoint de développement — `GET /slow?delay=MS`
 
-Simule une API lente pour tester le comportement timeout.
+Simule une API lente pour tester le comportement timeout. Cet endpoint est isolé dans `SlowEndpointController` et n'est chargé que dans les profils Spring `dev`, `local` et `default` (pas en production).
 
 | Paramètre | Type | Contrainte | Défaut |
 |-----------|------|------------|--------|
-| `delay` | int | 100–60000 ms | 1000 |
+| `delay` | int | 0–120 000 ms | 15 000 |
 
 ```bash
 # Réponse après 3 secondes d'attente
-curl "http://localhost:8086/slow?delay=3000"
-# -> {"message":"Waited 3000 ms"}
+curl "http://localhost:8086/microservice/testapi/slow?delay=3000"
+# -> {"message":"Slow response after 3001 ms", "delay":3000, "elapsed":3001}
 
 # Valeurs hors limites retournent 400
-curl "http://localhost:8086/slow?delay=999999"
+curl "http://localhost:8086/microservice/testapi/slow?delay=999999"
 # -> 400 Bad Request
 ```
 
@@ -470,7 +470,6 @@ docker compose -f docker-compose-local-test.yml up -d --build
 |---------|-----|-------------------|
 | Frontend | http://localhost:4300 | Page de connexion |
 | Swagger UI | http://localhost:8084/swagger-ui.html | Interface API |
-| Eureka | http://localhost:8761 | TEAM2 enregistré |
 | Health check | http://localhost:8084/actuator/health | `{"status":"UP"}` |
 | Mongo Express | http://localhost:8881 | Interface admin MongoDB |
 
@@ -479,7 +478,7 @@ docker compose -f docker-compose-local-test.yml up -d --build
 ### Phase 1 — Diagnostic & Correction
 
 - Ajout du microservice `testapi-team2` à la configuration Docker (il était absent, toute la chaîne de test était non-fonctionnelle)
-- Correction des NPE et exceptions non gérées dans `RequestController` (testapi) — crash quand API cible injoignable
+- Correction des NPE et exceptions non gérées dans `RequestController` (renommé `TestRequestExecutor` en Phase 3) — crash quand API cible injoignable
 - Résolution du crash MongoDB au démarrage (erreur de clé dupliquée E11000 sur `roles`)
 - Unification de la version Java à 17 pour tous les modules (était un mélange de 8/11/17)
 - Mise à jour de Spring Boot `3.3.5` → `3.5.10` et suppression de ~23 CVE critiques/élevées
@@ -550,7 +549,7 @@ docker compose -f docker-compose-local-test.yml up -d --build
 
 **Frontend — Persistance HTTP & Édition :**
 - `TestApiService` : ajout de `loadDefinitions()`, `addTestOnList()` (POST), `updateTest()` (PUT), `deleteTest()` (DELETE) avec conversion `toBackend()` / `fromBackend()`
-- `testModel2` : ajout du champ `mongoId?: string` pour tracer l'ID MongoDB
+- `TestExecution` (anciennement `testModel2`) : ajout du champ `mongoId?: string` pour tracer l'ID MongoDB
 - `TestApiComponent` : chargement des définitions au `ngOnInit()`, ajout de `editTest()` pour ouvrir le dialogue en mode modification
 - `AddTestDialogComponent` : mode édition avec pré-remplissage des champs, titre dynamique « Ajouter » / « Modifier »
 - Bouton crayon dans la colonne Action du tableau
@@ -573,7 +572,7 @@ docker compose -f docker-compose-local-test.yml up -d --build
 
 **Backend — Timeout et `/slow` endpoint (TestAPI microservice) :**
 - Nouveau `TimeoutConfig` : `HttpClient` Apache avec connect/socket timeout de 30 secondes (configurable via `application.yml`)
-- Gestion de `SocketTimeoutException` dans `RequestController` : les requêtes qui dépassent le timeout retournent un message d'erreur clair au lieu de bloquer indéfiniment
+- Gestion de `SocketTimeoutException` dans `TestRequestExecutor` (anciennement `RequestController`) : les requêtes qui dépassent le timeout retournent un message d'erreur clair au lieu de bloquer indéfiniment
 - Activation de la validation du temps de réponse dans `checkResponseTime()` (était commentée) : compare `actualResponseTime` vs `responseTime` attendu
 - Nouvel endpoint de développement `GET /slow?delay=MS` dans `TestApiController` pour tester le comportement timeout (bornes : 100–60000 ms)
 - Champ `actualResponseTime` ajouté à la réponse `Answer` pour retourner le temps de réponse mesuré
@@ -582,7 +581,7 @@ docker compose -f docker-compose-local-test.yml up -d --build
 - Colonne unique TDR scindée en deux : « TDR attendu (ms) » (seuil défini par l'utilisateur, peut être vide) et « TDR (ms) » (temps réel mesuré, vert/rouge)
 - Libellé du formulaire renommé : « Temps de réponse » → « Temps de réponse attendu (ms) »
 - Spinner (`mat-spinner`) pendant l'exécution de chaque test (remplace le `?` statique)
-- Ajout de `actualResponseTime` dans `testResponseModel` et `testModel2`
+- Ajout de `actualResponseTime` dans `testResponseModel` et `TestExecution` (anciennement `testModel2`)
 - Les assertions `responseTime` et `expectedHeaders` sont maintenant transmises au backend proxy
 
 **Corrections Gherkin (Phase 3 → corrections) :**
@@ -591,7 +590,7 @@ docker compose -f docker-compose-local-test.yml up -d --build
 
 **Sécurité & Robustesse :**
 - Correction d'un ReDoS (Regular Expression Denial of Service) dans la regex de validation d'URL — signalé par CodeQL (sévérité haute)
-- Validation du paramètre `delay` de `/slow` : borné entre 100–60000 ms, rejet des valeurs hors limites avec 400 Bad Request
+- Validation du paramètre `delay` de `/slow` : borné entre 0–120 000 ms, rejet des valeurs hors limites avec 400 Bad Request
 
 **Tests unitaires ajoutés (backend) :**
 - 2 tests de couverture pour `TestApiRequest` : `responseTime` et `expectedHeaders` getters
@@ -600,10 +599,69 @@ docker compose -f docker-compose-local-test.yml up -d --build
 ### Phase 3 — Mode Gherkin (Éditeur BDD)
 
 **Frontend (Angular) :**
-- Nouveau `GherkinParserService` : parsing de texte Gherkin via un **parseur natif TypeScript** (expressions régulières ligne par ligne) → conversion en `testModel2[]`, et conversion inverse `testModel2[] → Gherkin`. Aucune dépendance externe requise
+- Nouveau `GherkinParserService` : parsing de texte Gherkin via un **parseur natif TypeScript** (expressions régulières ligne par ligne) → conversion en `TestExecution[]`, et conversion inverse `TestExecution[] → Gherkin`. Aucune dépendance externe requise
 - Nouveau `GherkinEditorComponent` : éditeur plein écran avec coloration syntaxique CSS en temps réel (mots-clés, steps, strings, nombres, commentaires, tags), aperçu latéral des tests détectés, import/export `.feature`, support Tab
 - Modification de `TestApiComponent` : bouton de bascule Mode Gherkin / Mode Tableau, conversion bidirectionnelle automatique
 - Ajout de `clearTests()` dans `TestApiService` pour réinitialiser la liste avant import Gherkin
+
+### Phase 3 — Code Quality, Security Hardening & Docker Optimization
+
+**Externalisation des secrets :**
+- Création de `.env.example` : template avec variables placeholder pour MongoDB, JWT, Google OAuth2
+- Mise à jour de `.gitignore` : patterns `.env` et `**/.env` pour empêcher les commits accidentels
+- Remplacement des identifiants codés en dur dans `docker-compose-local-test.yml` et `application.yml` par des références `${VAR}` lues depuis `.env`
+- Suppression du fichier `backend/.env` du suivi Git (contenait des secrets)
+
+**Suppression des dépendances inutilisées :**
+- Suppression de 12 dépendances legacy dans `backend/pom.xml` : MySQL, H2, Eureka, Zuul, Ribbon, Gateway, commons-codec, httpclient5
+- Restauration de `javax.xml.bind:jaxb-api:2.3.1` (requis par jjwt 0.9.1 sur Java 17+)
+- Nettoyage de la section `<dependencyManagement>` (suppression du BOM Spring Cloud)
+- Suppression d'`EurekaItem.java` (code mort) et de `@EnableDiscoveryClient`
+
+**Migration du package Java testapi :**
+- Renommage `org.requests` → `ca.etsmtl.taf.testapi` (convention projet)
+- Renommage `org.config` → `ca.etsmtl.taf.testapi.config`
+- Renommage `org.utils` → `ca.etsmtl.taf.testapi.util`
+- Renommage de la classe `RequestController` → `TestRequestExecutor` (responsabilité plus claire)
+
+**Extraction de la logique métier vers des services :**
+- Création de `UserRegistrationService` : extraction de `existsByUsername()`, `existsByEmail()`, `registerUser()` depuis `AuthController`
+- Création de `GatlingExecutionService` : extraction de la logique d'exécution Gatling depuis `GatlingApiController`
+- Réécriture de `AuthControllerTest` : mock de `UserRegistrationService` au lieu des repositories individuels
+- Mise à jour de `WebSecurityConfigTest` : ajout du mock `UserRegistrationService`
+
+**Correction du bug OAuth2 auto-logout :**
+- L'intercepteur Angular interceptait les requêtes vers `/api/auth/refresh-token`, créant une boucle récursive de déconnexion
+- Ajout d'une vérification d'URL : les requêtes vers le refresh endpoint contournent l'intercepteur
+
+**Optimisation des images Docker :**
+- 4 Dockerfiles convertis en builds multi-stage (builder → runtime JRE/nginx uniquement)
+- Création de `.dockerignore` pour auth et user (exclusion target/, node_modules/, .git/)
+- Réduction significative de la taille des images (plus de build tools ni code source dans l'image finale)
+
+**Ajout de JaCoCo au module testapi :**
+- `maven-surefire-plugin` 3.2.5 et `jacoco-maven-plugin` 0.8.12 ajoutés à `testapi/pom.xml`
+- Rapport JaCoCo généré dans `testapi/target/site/jacoco/index.html`
+
+**Renommage des modèles TypeScript :**
+- `test_model` (snake_case) → `TestDefinition` (PascalCase, nom sémantique)
+- `testmodel2` → `TestExecution`
+- Mise à jour de tous les imports dans les composants et services
+
+**Dashboard MongoDB (collections de résultats) :**
+- Nouvelles entités `TestRun` et `TestCaseResult` avec repositories Spring Data
+- Nouveau `TestResultService` pour la persistance et l'interrogation des résultats
+- Nouveau `TestResultController` : endpoints REST pour l'accès aux données du dashboard
+
+**Corrections issues de la revue Copilot PR :**
+- Remplacement de tous les `System.out.println` par slf4j (`log.debug` / `log.warn` / `log.error`) dans `TestRequestExecutor` et `TimeoutConfig`
+- Correction du bug `checkResponseHeaders()` : un en-tête manquant ne faisait pas échouer le test (retournait `true` au lieu de `false`)
+- Correction de `JsonComparator` : ajout de la vérification des bornes de tableau (`array2.size()`) pour éviter les NPE
+- Isolement de l'endpoint `/slow` dans `SlowEndpointController` avec `@Profile({"dev", "local", "default"})` pour prévenir les abus en production
+- OAuth2 : `ifPresent` → `orElseThrow` pour l'attribution du rôle `ROLE_USER` (empêche les utilisateurs sans rôle)
+- `environment.prod.ts` : URL OAuth2 changée de `localhost:8084` à chemin relatif `/my-backend`
+- Correction du Javadoc `AuthController` : clarification que les refresh tokens ne sont pas invalidés côté serveur
+- Suppression de l'import inutilisé `DisabledIfEnvironmentVariable` dans `ApplicationTests`
 - Enregistrement de `GherkinEditorComponent` et `MatTooltipModule` dans `AppModule`
 
 > **Note :** L'implémentation initiale utilisait `@cucumber/gherkin` + `@cucumber/messages`, mais une incompatibilité de la v32 (`StepKeywordType` manquant) causait une page blanche au démarrage. Le parseur a été réécrit en TypeScript natif, éliminant toute dépendance externe et réduisant le bundle de 879 KB à 686 KB.
@@ -612,6 +670,14 @@ docker compose -f docker-compose-local-test.yml up -d --build
 - `GherkinParserService` : 16 tests (parsing simple/multi-scénarios, tous les types de steps, erreurs, round-trip, template)
 - `GherkinEditorComponent` : 14 tests (création, chargement, parsing, coloration syntaxique, aperçu, émission d'événements)
 - Mise à jour de `TestApiComponent` spec : ajout des providers requis + 6 tests pour le mode Gherkin
+
+### Phase 3 — Tests unitaires de régression
+
+- Ajout de JaCoCo pour le module testapi (`surefire 3.2.5` + `jacoco 0.8.12`)
+- Réécriture de `AuthControllerTest` (13 tests) : mock de `UserRegistrationService` au lieu des repositories
+- Mise à jour de `WebSecurityConfigTest` : ajout du mock `UserRegistrationService`
+- Restauration de `jaxb-api:2.3.1` dans `backend/pom.xml` (requis par jjwt 0.9.1 sur Java 17+)
+- **87 tests backend passing, 0 échecs, 98% couverture lignes sur les classes équipe**
 
 ## Technologies
 
@@ -666,8 +732,9 @@ mvn test -pl backend -am
 | Services | `UserDetailsImpl`, `UserDetailsServiceImpl` | 10 |
 | Config | `WebSecurityConfig` | 3 |
 | Contrôleurs | `AuthController`, `OAuth2Controller`, `TestApiController`, `ApiTestDefinitionController` | 26 |
+| Services | `UserRegistrationService` | 3 |
 | Entités / DTOs | `User`, `JwtResponse`, `MessageResponse`, `RefreshTokenRequest`, `TestApiRequest` | 15 |
-| Utilitaires | `JsonComparator`, `JsonFieldComparator`, `RequestController` | 4 |
+| Utilitaires | `JsonComparator`, `TestRequestExecutor` | 4 |
 | Application | `TestAutomationFrameworkApplicationTests` | 1 |
 
 Les contrôleurs d'autres équipes (`TestSeleniumController`, `GatlingApiController`) ne sont pas testés car ils nécessitent des services externes.
@@ -675,11 +742,11 @@ Les contrôleurs d'autres équipes (`TestSeleniumController`, `GatlingApiControl
 ### Documentation détaillée
 
 Le rapport complet (matrice de tests, couverture par package, justifications) est disponible dans le dépôt :  
-[TEST-REPORT.md](https://github.com/Automated-Test-Framework/TAF-FALL-2025/blob/feature/UnitTest/testapi-Service/TEST-REPORT.md)
+[TEST-REPORT.md](https://github.com/Automated-Test-Framework/TAF-FALL-2025/blob/feature/RefineThings/testapi-Service/TEST-REPORT.md)
 
 ## Liens utiles
 
 - [README du module](https://github.com/Automated-Test-Framework/TAF-FALL-2025/blob/dev/testapi-Service/README.md)
 - [CONVENTIONS.md](https://github.com/Automated-Test-Framework/TAF-FALL-2025/blob/dev/testapi-Service/documentation/CONVENTIONS.md)
 - [CONTRIBUTING.md](https://github.com/Automated-Test-Framework/TAF-FALL-2025/blob/dev/testapi-Service/CONTRIBUTING.md)
-- [TEST-REPORT.md](https://github.com/Automated-Test-Framework/TAF-FALL-2025/blob/feature/UnitTest/testapi-Service/TEST-REPORT.md)
+- [TEST-REPORT.md](https://github.com/Automated-Test-Framework/TAF-FALL-2025/blob/feature/RefineThings/testapi-Service/TEST-REPORT.md)
