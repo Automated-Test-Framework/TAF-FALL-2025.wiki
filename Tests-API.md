@@ -60,7 +60,7 @@ Après connexion, la page **Tests API** affiche un tableau avec les colonnes sui
 - **Icône téléchargement** — exporte les définitions de tests en CSV
 - **Import fichier** — charge des tests depuis un fichier CSV
 
-<img width="50%" height="50%" src="https://github.com/user-attachments/assets/a4afa3dd-e7a5-43de-af19-5285e5e9a3a6" />
+<img alt="image" src="https://github.com/user-attachments/assets/199d5cba-3b1e-498b-938e-67f5027bec3d" />
 
 ### Formulaire d'ajout / modification de test
 
@@ -76,8 +76,9 @@ En cliquant sur **+** (ajout) ou sur l'icône **crayon** (modification), un dial
 | **Sortie attendue** | Textarea | Corps JSON attendu dans la réponse |
 | **En-têtes attendus** | Clé/valeur dynamique | En-têtes attendus dans la réponse |
 
+<img width="656" height="435" alt="image" src="https://github.com/user-attachments/assets/a2e46675-9c43-4596-8500-99cf39a9be86" />
 <img width="30%" height="30%" src="https://github.com/user-attachments/assets/fc2c3d94-43f9-41b5-8b1b-7d9f6c5fa7a6" />
-<img width="50%" height="50%" src="https://github.com/user-attachments/assets/6b179c3d-494c-4f4b-ae12-644716427e2f" />
+
 
 
 ### Lecture des résultats
@@ -86,7 +87,7 @@ Après l'exécution :
 - **Vert** = toutes les assertions ont passé (`answer: true`)
 - **Rouge** = au moins une assertion a échoué ; survolez pour voir le tooltip avec les messages d'erreur détaillés (préfixés par ❌)
 
-<img width="30%" height="30%" src="https://github.com/user-attachments/assets/6a34ddda-0417-4021-b392-011faa62552a" />
+<img width="659" height="479" alt="image" src="https://github.com/user-attachments/assets/64fafa06-7088-4be3-b7ff-5fada854fb28" />
 
 ### Import/Export CSV
 
