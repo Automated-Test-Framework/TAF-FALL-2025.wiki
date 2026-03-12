@@ -14,7 +14,7 @@ Ce module est développé par l'**Équipe 3** dans le cadre du **Projet #3 — A
 |---------|------|---------------------|
 | **frontend** | Interface Angular — construction et visualisation des tests | 4300 → 4200 |
 | **backend** | API Spring Boot — authentification, routage vers les microservices | 8084 → 8080 |
-| **testapi** | Exécution des tests d'API via **Rest-Assured** (timeout 30s configurable) | 8086 → 8082 |
+| **testapi** | Exécution des tests d'API via **Rest-Assured** (timeout 10s configurable) | 8086 → 8082 |
 | **mongodb** | Base de données (utilisateurs, rôles, projets, définitions de tests API) | 27017 |
 
 Les services communiquent directement via les noms de service Docker Compose (pas de service discovery externe).
@@ -234,7 +234,7 @@ Le parsing Gherkin est réalisé **entièrement côté frontend** via un **parse
 }
 ```
 
-**En cas de timeout** (API cible ne répond pas dans le délai configuré) :
+**En cas de timeout** (API cible ne répond pas dans le délai configuré, par défaut 10 secondes) :
 
 ```json
 {
@@ -242,8 +242,8 @@ Le parsing Gherkin est réalisé **entièrement côté frontend** via un **parse
   "statusCode": -1,
   "output": null,
   "fieldAnswer": null,
-  "messages": ["❌ Timeout de connexion dépassé (30 secondes) pour https://..."],
-  "actualResponseTime": 30000
+  "messages": ["⏱ Timeout : La requête vers https://... a dépassé le délai d'attente (10023 ms)"],
+  "actualResponseTime": 10023
 }
 ```
 
@@ -342,12 +342,19 @@ Si `responseTime` est spécifié (> 0), le microservice vérifie que le temps de
 
 ### 5. Timeout de connexion
 
-Le microservice TestAPI applique un **timeout HTTP de 30 secondes** (configurable via `application.yml`) sur toutes les connexions sortantes. Si l'API cible ne répond pas dans ce délai, le test échoue avec un message d'erreur clair au lieu de bloquer indéfiniment.
+Le système applique un **double timeout** sur la chaîne de requêtes :
+
+| Couche | Valeur par défaut | Configurable via | Technologie |
+|--------|-------------------|------------------|-------------|
+| **testapi** (Rest-Assured → API cible) | **10 secondes** | `timeout.connection`, `timeout.socket` dans `testapi/application.yml` | Apache HttpClient via `TimeoutConfig` |
+| **backend** (HttpClient → testapi) | **30 secondes** | `taf.app.testAPI_timeout` dans `backend/application.yml` | Java `HttpClient` dans `TestApiController` |
+
+Le timeout du backend (30s) est volontairement plus long que celui de testapi (10s) : quand l'API cible dépasse 10s, testapi renvoie une réponse d'erreur au backend bien avant que ses 30s n'expirent.
 
 | Scénario | Résultat |
 |----------|----------|
 | API cible répond en 2s | ✅ Test exécuté normalement |
-| API cible ne répond pas après 30s | ❌ Fail — `"Timeout de connexion dépassé (30 secondes)"` |
+| API cible ne répond pas après 10s | ❌ Fail — `"⏱ Timeout : La requête vers https://... a dépassé le délai d'attente (10023 ms)"` |
 
 ## Exemple complet via Swagger UI / curl
 
@@ -572,10 +579,10 @@ docker compose -f docker-compose-local-test.yml up -d --build
 ### Phase 2 — Timeout, Temps de réponse & Corrections
 
 **Backend — Timeout et `/slow` endpoint (TestAPI microservice) :**
-- Nouveau `TimeoutConfig` : `HttpClient` Apache avec connect/socket timeout de 30 secondes (configurable via `application.yml`)
+- Nouveau `TimeoutConfig` : `HttpClient` Apache avec connect/socket timeout de 10 secondes (configurable via `testapi/application.yml`)
 - Gestion de `SocketTimeoutException` dans `TestRequestExecutor` (anciennement `RequestController`) : les requêtes qui dépassent le timeout retournent un message d'erreur clair au lieu de bloquer indéfiniment
 - Activation de la validation du temps de réponse dans `checkResponseTime()` (était commentée) : compare `actualResponseTime` vs `responseTime` attendu
-- Nouvel endpoint de développement `GET /slow?delay=MS` dans `TestApiController` pour tester le comportement timeout (bornes : 100–60000 ms)
+- Nouvel endpoint de développement `GET /slow?delay=MS` dans `SlowEndpointController` (extrait de `TestApiController` en Phase 3) pour tester le comportement timeout (bornes : 0–120 000 ms)
 - Champ `actualResponseTime` ajouté à la réponse `Answer` pour retourner le temps de réponse mesuré
 
 **Frontend — Affichage du temps de réponse réel :**
