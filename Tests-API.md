@@ -473,6 +473,9 @@ Frontend                    Backend
 
 # Ou manuellement
 docker compose -f docker-compose-local-test.yml up -d --build
+
+# Redémarrage rapide (Très recommandé !)
+.\start-taf-local.ps1 -Mode team2 -restart
 ```
 
 ### Vérification
