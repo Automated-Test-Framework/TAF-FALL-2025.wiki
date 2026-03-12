@@ -22,12 +22,12 @@ Les services communiquent directement via les noms de service Docker Compose (pa
 ### Flux d'un test d'API
 
 ```
-Frontend Angular        Backend (8084)              TestAPI (8086)            API cible
-┌──────────────┐      ┌────────────────────┐      ┌──────────────────────┐  ┌──────────┐
-│ Tableau de   │─POST→│ TestApiController   │─POST→│ TestRequestExecutor  │─HTTP→│ ex:      │
-│ tests        │      │ /api/testapi/       │      │ (Rest-Assured)       │  │ jsonplace│
-│              │←JSON─│ checkApi            │←JSON─│                      │←─────│ holder   │
-└──────────────┘      └────────────────────┘      └──────────────────────┘  └──────────┘
+Frontend Angular        Backend (8084)              TestAPI (8086)               API cible
+┌──────────────┐      ┌────────────────────┐      ┌──────────────────────┐      ┌──────────┐
+│ Tableau de   │─POST→│ TestApiController  │─POST→│ TestRequestExecutor  │─HTTP→│ ex:      │
+│ tests        │      │ /api/testapi/      │      │ (Rest-Assured)       │      │ jsonplace│
+│              │←JSON─│ checkApi           │←JSON─│                      │←─────│ holder   │
+└──────────────┘      └────────────────────┘      └──────────────────────┘      └──────────┘
 ```
 
 **Rôle de chaque couche :**
