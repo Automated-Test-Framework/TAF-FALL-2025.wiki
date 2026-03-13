@@ -471,7 +471,7 @@ Frontend                    Backend
 # Premier démarrage (build des images)
 .\start-taf-local.ps1 -Mode team2 -Build
 
-# Redémarrage rapide sans rebuild (recommandé après le premier build)
+# Redémarrage rapide sans rebuild 
 .\start-taf-local.ps1 -Mode team2 -Restart
 
 # Arrêter les conteneurs (données MongoDB conservées)
